@@ -1,0 +1,12 @@
+# gitleaks configuration: default rules, without dependency lockfiles and build output.
+title = "storefront gitleaks rules"
+
+[extend]
+useDefault = true
+
+[allowlist]
+paths = [
+  '''(.+/)?node_modules/''',
+  '''(.+/)?dist/''',
+  '''package-lock\.json''',
+]

@@ -1,0 +1,34 @@
+Nimbi Storefront License
+
+Copyright (c) 2026 Nimbi. All rights reserved, except as granted below.
+
+This software is source-available. It is not open source.
+
+1. Grant. Subject to the conditions below, you may view, copy, modify and
+   distribute this software, in original or modified form, free of charge,
+   including for commercial purposes.
+
+2. Permitted use only. You may use the software, and any modified version
+   or part of it, solely to run a storefront that obtains its catalogue,
+   cart, checkout, customer and order data through the Nimbi APIs (the Nimbi
+   Storefront GraphQL API, the Nimbi Universal Commerce Protocol (UCP)
+   endpoints, or the Nimbi Storefront REST API).
+
+3. Restrictions. You may not use the software, or any modified version or
+   part of it, with any other commerce backend, platform or API, and you may
+   not adapt it to work with one.
+
+4. Notices. Every copy or modified version, in source or compiled form, must
+   include this license text and the copyright notice above.
+
+5. Termination. If you breach any of these terms, your rights under this
+   license end automatically and immediately.
+
+6. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+7. No liability. IN NO EVENT SHALL NIMBI OR ANY CONTRIBUTOR BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+   OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+   THE USE OR OTHER DEALINGS IN THE SOFTWARE.
