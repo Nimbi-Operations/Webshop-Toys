@@ -110,7 +110,7 @@ export function SizeChart({ chart }) {
       <button type="button" style={{ ...linkBtn, fontSize: 13, marginLeft: 8 }} onClick={() => setOpen(true)} aria-haspopup="dialog">{tNL("Maattabel")}</button>
       {open && (
         <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={chart.name} onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', maxWidth: 640, width: '100%', maxHeight: '85vh', overflow: 'auto', padding: 20, position: 'relative' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--shop-bg, #fff)', maxWidth: 640, width: '100%', maxHeight: '85vh', overflow: 'auto', padding: 20, position: 'relative' }}>
             <button type="button" aria-label={tNL("Sluiten")} onClick={() => setOpen(false)} style={{ position: 'absolute', right: 10, top: 6, background: 'none', border: 0, fontSize: 22, cursor: 'pointer' }}>×</button>
             <h2 style={{ marginTop: 0, fontSize: 19 }}>{chart.name}</h2>
             <div style={{ overflowX: 'auto' }}>

@@ -8,7 +8,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { tNL, tNLt } from '../../../i18n/tNL';
-import { INK, SUB, LINE, OK, btn, ghost, input, linkBtn, eurText, Err } from '../checkout/ui';
+import { INK, SUB, LINE, OK, btn, ghost, input, linkBtn, eurText, Err, Field } from '../checkout/ui';
 
 const CACHE = new Map();
 /** Instellingen van de winkel (één keer per pagina geladen). */
@@ -84,7 +84,7 @@ export function FollowBrandButton({ api, slug, brand, token }) {
         : <button type="button" style={ghost} disabled={busy} onClick={() => (token ? follow() : setOpen((o) => !o))} aria-expanded={token ? undefined : open}>{tNLt`Volg ${brand}`}</button>}
       {open && !token && (
         <form onSubmit={follow} style={{ marginTop: 8, maxWidth: 380 }}>
-          <input style={input} type="email" required placeholder={tNL("E-mailadres")} aria-label={tNL("E-mailadres")} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <Field name={tNL("E-mailadres")} field="email"><input style={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
           <label style={row}><input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />{tNLt`Ik wil een mail als er iets nieuws van ${brand} binnenkomt of in de sale gaat. Afmelden kan altijd.`}</label>
           <button type="submit" style={{ ...btn, marginTop: 8 }} disabled={busy}>{tNL("Volgen")}</button>
         </form>

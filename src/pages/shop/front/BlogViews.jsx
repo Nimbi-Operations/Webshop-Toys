@@ -77,8 +77,8 @@ export function BlogArticle({ p, api, go, root, ProductGrid }) {
     <article>
       <header style={{ ...col, textAlign: 'center', margin: '8px auto 24px' }}>
         <nav aria-label={tNL("Kruimelpad")} style={{ fontSize: 13, marginBottom: 14 }}>
-          <PathLink to="/blog" root={root} go={go} style={{ color: SUB, textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 600 }}>{tNL("Blog")}</PathLink>
-          {p.tags?.[0] && <><span aria-hidden="true" style={{ color: SUB }}> / </span><PathLink to={`/blog?tag=${encodeURIComponent(p.tags[0])}`} root={root} go={go} style={{ color: SUB, textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 600 }}>{p.tags[0]}</PathLink></>}
+          <PathLink className="shop-tap" to="/blog" root={root} go={go} style={{ color: SUB, textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 600 }}>{tNL("Blog")}</PathLink>
+          {p.tags?.[0] && <><span aria-hidden="true" style={{ color: SUB }}> / </span><PathLink className="shop-tap" to={`/blog?tag=${encodeURIComponent(p.tags[0])}`} root={root} go={go} style={{ color: SUB, textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 600 }}>{p.tags[0]}</PathLink></>}
         </nav>
         <h1 style={{ fontSize: 'clamp(28px, 4vw, 44px)', lineHeight: 1.12, margin: '0 0 14px', fontFamily: 'var(--shop-font-heading)' }}>{p.title}</h1>
         <div style={{ color: SUB, fontSize: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>

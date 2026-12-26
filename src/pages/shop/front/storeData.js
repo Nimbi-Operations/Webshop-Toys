@@ -20,6 +20,13 @@ export function loadOnce(api, key, load) {
   }
   return c.get(key).promise;
 }
+/** Kwam het antwoord al met de pagina mee, dan staat het er bij de eerste weergave (api.begin: ShopPage, useApi). */
+function vooraf(api, key, path) {
+  const c = cacheOf(api);
+  if (c.has(key) || !api.begin) return;
+  const value = api.begin(path);
+  if (value) c.set(key, { done: true, value, promise: Promise.resolve(value) });
+}
 /** [waarde, klaar]; key = null: niets laden. */
 export function useLoad(api, key, load) {
   const peek = () => { const e = key ? cacheOf(api).get(key) : null; return e?.done ? e.value : undefined; };
@@ -27,7 +34,7 @@ export function useLoad(api, key, load) {
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
-    loadOnce(api, key, load).then((v) => { if (alive) setState({ key, value: v }); });
+    loadOnce(api, key, load).then((v) => { if (alive) setState((s) => (s.key === key && s.value === v ? s : { key, value: v })); });
     return () => { alive = false; };
   }, [api, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return state.key === key ? [state.value, state.value !== undefined] : [peek(), false];
@@ -62,6 +69,7 @@ export function sourceLink(src) {
 /** Producten van een bron (lijst); bij een fout een lege lijst. */
 export function useSourceProducts(api, src, limit = 12) {
   const url = sourceUrl(src, limit);
+  if (url) vooraf(api, `p|${url}`, url);
   const [d, ready] = useLoad(api, url ? `p|${url}` : null, () => api(url));
   return [Array.isArray(d?.products) ? d.products : [], ready || !url];
 }

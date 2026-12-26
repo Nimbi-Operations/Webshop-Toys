@@ -15,7 +15,9 @@ import { tNL } from '../../../i18n/tNL';
 import { shopLocale } from '../front/shopTexts'; // datums in de taal van de bezoeker
 import { getConsent, onConsentChange } from '../checkout/consent';
 import { usePlusConfig, shopSlug } from '../checkout/ui';
-import { mergeTheme } from '../front/themeKit';
+import { Err, Field, FormErrors } from '../formFields';
+import ApplySelect from '../ApplySelect';
+import { mergeTheme, startZonder } from '../front/themeKit';
 import { assignVariant, setAssignments, applyAb } from './abState';
 import { marketPrefix, setMarketId } from './marketState';
 
@@ -24,14 +26,11 @@ const INK = 'var(--shop-text, #111)'; const SUB = 'var(--shop-muted, #6b7280)'; 
 const btn = { background: 'var(--shop-primary, #111)', color: 'var(--shop-button-text, #fff)', border: 0, borderRadius: 'var(--shop-radius, 0)', padding: '11px 18px', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
 const ghost = { background: 'var(--shop-bg, #fff)', color: INK, border: `1px solid ${LINE}`, borderRadius: 'var(--shop-radius, 0)', padding: '9px 14px', fontSize: 14, cursor: 'pointer' };
 const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '10px 12px', fontSize: 15, background: 'var(--shop-bg, #fff)', color: INK };
-const label = { display: 'block', fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 6px' };
 const note = { fontSize: 13, color: SUB, background: 'var(--shop-surface, #fafafa)', border: `1px solid ${LINE}`, padding: '8px 12px', margin: '0 0 12px' };
 const hidden = { position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' };
 const eur = (v) => (v == null ? '' : `€ ${Number(v).toFixed(2).replace('.', ',')}`);
 export const SERVICE_PATHS = ['/contact', '/berichten'];
 
-function Err({ text }) { return text ? <div role="alert" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', padding: '10px 12px', margin: '12px 0', fontSize: 14 }}>{text}</div> : null; }
-function Field({ name, children }) { return <label style={{ display: 'block', marginBottom: 12 }}><span style={label}>{name}</span>{children}</label>; }
 const ses = { get: (k) => { try { return window.sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); } catch { /* geen opslag */ } } };
 const loc = { get: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch { /* geen opslag */ } } };
 const randomId = () => { try { const a = new Uint8Array(16); window.crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); } catch { return null; } };
@@ -68,8 +67,9 @@ function analyticsConsent(slug, plus) {
  */
 export function useShopService({ api, slug, root, theme, info, cart, update, path, query, setCur }) {
   const plus = usePlusConfig(api, slug);
-  const [mk, setMk] = useState({ loaded: false, list: [], market: null, selector: false });
-  const [ab, setAb] = useState({ loaded: false, list: [], noConsent: 'control' });
+  // Staat al in de pagina dat de winkel geen markten of tests heeft, dan niet op het antwoord wachten (het komt daarna alsnog).
+  const [mk, setMk] = useState(() => ({ loaded: startZonder(slug, 'markten'), list: [], market: null, selector: false }));
+  const [ab, setAb] = useState(() => ({ loaded: startZonder(slug, 'tests'), list: [], noConsent: 'control' }));
   const [consent, setConsent] = useState(() => analyticsConsent(slug, null));
   const [vTheme, setVTheme] = useState({ key: null, theme: null, failed: false });
 
@@ -78,7 +78,7 @@ export function useShopService({ api, slug, root, theme, info, cart, update, pat
     let alive = true;
     api('/markets').then(async (d) => {
       if (!alive) return;
-      if (!d?.enabled) { setMarketId(null); setMk({ loaded: true, list: [], market: null, selector: false }); return; }
+      if (!d?.enabled) { setMarketId(null); setMk((s) => (s.loaded && !s.market && !s.list.length ? s : { loaded: true, list: [], market: null, selector: false })); return; }
       const prefix = marketPrefix();
       const chosen = loc.get(`nimbi-shop-market:${slug}`);
       let market = null;
@@ -102,7 +102,7 @@ export function useShopService({ api, slug, root, theme, info, cart, update, pat
   // A/B-testen
   useEffect(() => {
     let alive = true;
-    api('/experiments').then((d) => { if (alive) setAb({ loaded: true, list: d?.experiments || [], noConsent: d?.no_consent || 'control' }); })
+    api('/experiments').then((d) => { if (alive) setAb((s) => (s.loaded && !s.list.length && !d?.experiments?.length ? s : { loaded: true, list: d?.experiments || [], noConsent: d?.no_consent || 'control' })); })
       .catch(() => { if (alive) setAb({ loaded: true, list: [], noConsent: 'control' }); });
     return () => { alive = false; };
   }, [api, slug]);
@@ -161,7 +161,7 @@ export function useShopService({ api, slug, root, theme, info, cart, update, pat
     [theme, ready, themeKey, vTheme]);
 
   const choose = useCallback(async (id) => {
-    const m = mk.list.find((x) => x.id === id);
+    const m = mk.list.find((x) => String(x.id) === String(id));
     if (!m) return;
     loc.set(`nimbi-shop-market:${slug}`, m.id);
     if (cart && update && !m.countries.includes(cart.country)) { try { await update({ country: m.countries[0] }); } catch { /* land niet beschikbaar: laten staan */ } }
@@ -171,9 +171,9 @@ export function useShopService({ api, slug, root, theme, info, cart, update, pat
     window.location.assign(`${base}${m.handle ? `/${m.handle}` : ''}${rest === '/' && m.handle ? '' : rest}${window.location.search}`);
   }, [mk.list, slug, cart, update, root]);
   const selector = mk.market && mk.selector && mk.list.length > 1 ? (
-    <select aria-label={tNL("Bezorgen naar")} style={{ border: `1px solid ${LINE}`, padding: '4px 6px', fontSize: 13, background: 'var(--shop-bg, #fff)', color: INK }} value={mk.market.id} onChange={(e) => choose(e.target.value)}>
+    <ApplySelect label={tNL("Bezorgen naar")} style={{ border: `1px solid ${LINE}`, padding: '4px 6px', fontSize: 13, background: 'var(--shop-bg, #fff)', color: INK }} value={mk.market.id} onApply={choose}>
       {mk.list.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.currency}</option>)}
-    </select>
+    </ApplySelect>
   ) : null;
   const banner = (p) => <MarketBanner api={api} market={mk.market} cart={cart} path={p} />;
   const cfg = useContactForm(api, slug);
@@ -223,7 +223,7 @@ export function ContactPage({ api, query, go, info }) {
     try {
       const r = await api('/contact', { method: 'POST', body: { ...f, form: cfg.form, product_ref: product || undefined } });
       setDone(r);
-    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    } catch (x) { setErr(x); } finally { setBusy(false); }
   };
   const privacyUrl = info?.terms?.privacyUrl || null;
   return (
@@ -238,19 +238,19 @@ export function ContactPage({ api, query, go, info }) {
         </div>
       )}
       {enabled && !done && (
-        <form onSubmit={send} style={{ position: 'relative' }}>
-          <Field name={tNL("Naam")}><input style={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} autoComplete="name" /></Field>
-          <Field name={tNL("E-mailadres")}><input style={input} type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={200} autoComplete="email" /></Field>
-          {!product && <Field name={tNL("Onderwerp")}><input style={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={150} /></Field>}
-          <Field name={tNL("Je vraag")}><textarea style={{ ...input, minHeight: 140 }} required value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={5000} /></Field>
+        <FormErrors error={err}><form onSubmit={send} style={{ position: 'relative' }}>
+          <Field name={tNL("Naam")} field="name"><input style={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} autoComplete="name" /></Field>
+          <Field name={tNL("E-mailadres")} field="email"><input style={input} type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={200} autoComplete="email" /></Field>
+          {!product && <Field name={tNL("Onderwerp")} field="subject"><input style={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={150} /></Field>}
+          <Field name={tNL("Je vraag")} field="message"><textarea style={{ ...input, minHeight: 140 }} required value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={5000} /></Field>
           <div style={hidden} aria-hidden="true"><label>{tNL("Laat dit veld leeg")}<input tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} name="website" /></label></div>
           <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, margin: '4px 0 14px' }}>
             <input type="checkbox" checked={f.privacy_ok} onChange={(e) => setF({ ...f, privacy_ok: e.target.checked })} required style={{ marginTop: 3 }} />
-            <span>{tNL("We gebruiken je gegevens alleen om je vraag te beantwoorden.")} {privacyUrl ? <a href={privacyUrl} target="_blank" rel="noreferrer noopener" style={{ color: INK }}>{tNL("Privacyverklaring")}</a> : null}</span>
+            <span>{tNL("We gebruiken je gegevens alleen om je vraag te beantwoorden.")} {privacyUrl ? <a className="shop-tap" href={privacyUrl} target="_blank" rel="noreferrer noopener" style={{ color: INK }}>{tNL("Privacyverklaring")}</a> : null}</span>
           </label>
           <button type="submit" style={btn} disabled={busy}>{busy ? tNL("Bezig…") : tNL("Versturen")}</button>
           <Err text={err} />
-        </form>
+        </form></FormErrors>
       )}
     </div>
   );
@@ -284,11 +284,9 @@ function Thread({ t, onReply }) {
           <div style={{ whiteSpace: 'pre-line', fontSize: 14 }}>{m.body}</div>
         </div>
       ))}
-      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-        <textarea aria-label={tNL("Reageer")} style={{ ...input, minHeight: 60 }} value={text} onChange={(e) => setText(e.target.value)} maxLength={5000} placeholder={tNL("Reageer")} />
-        <button type="button" style={ghost} disabled={busy || !text.trim()} onClick={send}>{tNL("Versturen")}</button>
-      </div>
-      <Err text={err} />
+      <Field name={tNL("Je reactie")} error={err} style={{ marginTop: 6 }} after={<button type="button" style={ghost} disabled={busy || !text.trim()} onClick={send}>{tNL("Versturen")}</button>}>
+        <textarea style={{ ...input, minHeight: 60 }} value={text} onChange={(e) => setText(e.target.value)} maxLength={5000} />
+      </Field>
     </div>
   );
 }

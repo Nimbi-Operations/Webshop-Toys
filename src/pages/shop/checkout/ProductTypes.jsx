@@ -104,7 +104,7 @@ function TryOn({ api, refId, onClose }) {
   const dialogRef = useDialog(true, close); // focus vast in het venster, Escape sluit, focus terug naar de knop
   return (
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={tNL("Virtueel passen")} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: '#fff', color: INK, maxWidth: 520, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
+      <div style={{ background: 'var(--shop-bg, #fff)', color: INK, maxWidth: 520, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
           <h2 style={{ fontSize: 18, margin: 0, flex: 1 }}>{tNL("Virtueel passen")}</h2>
           <button type="button" style={{ ...ghost, padding: '4px 10px' }} aria-label={tNL("Sluiten")} onClick={close}>×</button>

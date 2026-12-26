@@ -15,9 +15,10 @@ function Crumb({ c, root, go, current }) {
 
 /**
  * crumbs: [{ label, to }] (de laatste is de huidige pagina); total: aantal producten (null = nog laden);
+ * laden: nog geen resultaten; op een telefoon vult de kop dan het scherm, zodat er niets verspringt als de aantallen binnenkomen;
  * facets: facetten van de catalogus (voor de merken); onBrand(naam): filter op merk; usps: korte teksten; resultsId: anker.
  */
-export function CategoryHero({ crumbs = [], eyebrow, title, description, total, facets, onBrand, usps = [], resultsId, root = '', go }) {
+export function CategoryHero({ crumbs = [], eyebrow, title, description, total, facets, onBrand, usps = [], resultsId, root = '', go, laden = false }) {
   const id = useId();
   const brands = brandStats(facets, 4);
   const scroll = () => { try { document.getElementById(resultsId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* geen DOM */ } };
@@ -26,7 +27,7 @@ export function CategoryHero({ crumbs = [], eyebrow, title, description, total, 
       : tNLt`${fmtCount(total)} producten.`)
     : null);
   return (
-    <section className="shop-cat-hero" aria-labelledby={`${id}-h`}>
+    <section className="shop-cat-hero" data-laden={laden ? '1' : undefined} aria-labelledby={`${id}-h`}>
       <div className="shop-cat-hero-inner">
         {crumbs.length > 0 && (
           <nav aria-label={tNL("Kruimelpad")} className="shop-cat-crumbs">
@@ -48,7 +49,7 @@ export function CategoryHero({ crumbs = [], eyebrow, title, description, total, 
             </div>
           )}
         </div>
-        <aside className="shop-cat-aside" aria-label={tNL("In deze selectie")}>
+        <section className="shop-cat-aside" aria-label={tNL("In deze selectie")}>
           <dl style={{ margin: 0 }}>
             <div className="shop-cat-stat"><dt>{tNL("Producten")}<small>{tNL("In deze selectie")}</small></dt><dd>{total == null ? '…' : fmtCount(total)}</dd></div>
             {brands.count > 0 && <div className="shop-cat-stat"><dt>{tNL("Merken")}<small>{tNL("Om uit te kiezen")}</small></dt><dd>{fmtCount(brands.count)}</dd></div>}
@@ -63,7 +64,7 @@ export function CategoryHero({ crumbs = [], eyebrow, title, description, total, 
               </ul>
             </>
           )}
-        </aside>
+        </section>
         {(usps.length > 0 || total > 0) && (
           <div className="shop-cat-usps">
             {usps.slice(0, 5).map((u) => <span key={u}><ProIcon name="check" size={14} />{u}</span>)}

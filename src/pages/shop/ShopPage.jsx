@@ -23,8 +23,6 @@ import { productPath, refFromPath } from './productPath';
 import { merchantHidden, setMerchantHidden, withMerchantPrivacy } from './merchantVisibility';
 // Afrekenen en conversie: cookiebanner/pixels, afrekenen, bedankpagina, productpagina-extra's, account-extra's.
 import ConsentBanner from './checkout/ConsentBanner';
-import CheckoutPlus from './checkout/CheckoutPlus';
-import ThankYouPlus from './checkout/ThankYouPlus';
 import { CodeLogin, AddressBook } from './checkout/AccountPlus';
 import { ProductTypeBox, productTypeLine, productTypeMissing, Purchases, AppointmentPage } from './checkout/ProductTypes'; // digitaal, afspraak, virtueel passen
 import { BuyNowButton, QuickCheckoutButton, ExpressPayButtons } from './checkout/ExpressButtons';
@@ -34,6 +32,8 @@ import useWebMcp from './agents/webmcp'; // WebMCP-tools voor AI-browsers (per w
 import { PushSettings } from './shopPush';
 import { useProductExtras, ProductVideo, VideoThumb, videoMode, SizeChart, Personalisation, personalisationState, PreorderNotice, swatchColor } from './checkout/ProductPlus';
 import { usePlusConfig, shopSlug, shopRoot, setShopSlug, LineProps } from './checkout/ui';
+import { Err, Field, FormErrors, Check } from './formFields'; // naam en foutmelding bij het veld
+import ApplySelect from './ApplySelect'; // taal en valuta: pas wisselen na Toepassen
 import { track as trackShop } from './checkout/consent';
 import { useShopTheme, ThemeStyle, AnnouncementBar, ShopHeader, ShopFooter, PasswordPage, PreviewBanner, useShopHead, useMenuItems, categoryFromSlug } from './front/ShopChrome';
 import HomeSections from './front/HomeSections';
@@ -42,24 +42,27 @@ import { CmsPageView, DealsOverview, CmsBlocks, CmsAnnouncement, BrandTeaser } f
 import { BlogIndex, BlogArticle } from './front/BlogViews'; // blog: kaarten op /blog, artikelpagina
 import { StoreIcons } from './front/StoreChrome'; // kop in warenhuisstijl (layout.header = store)
 import { InviteBanner, StoreAvailability, LoyaltyAccount } from './omni/OmniStorefront'; // omnichannel
-import { shopHeaders, nodeSlug, PRODUCT_MEDIA, PRODUCT_IMG, productThumb } from './front/themeKit';
+import { shopHeaders, nodeSlug, PRODUCT_MEDIA, PRODUCT_IMG, productThumb, winkelLijst, winkelStart } from './front/themeKit';
+import { metMailtaal } from './mailTaal.js'; // taal van de bezoeker mee bij verzoeken waar een klantmail uit volgt
 import { SHOP_LANGUAGES, shopDict, translateTheme, translateTree, setShopTexts, tShop, shopLocale, countryName } from './front/shopTexts'; // winkelteksten in de taal van de bezoeker
 // Stijl High-end (layout 'pro'/'hero'): kaarten, productpagina, categoriekop, knoppen in de kop.
 import { ShopLook, cardChips } from './front/proKit';
 import { colorwaysOf, initialColorway, variantsFor, imagesFor, switchColorway, shownVariant, firstVariant } from './front/colorways'; // kleurvarianten
 import { ColorwayChoice } from './front/ColorwayChoice';
+import { keuzeNaamVan, kiesMelding, maatFilter } from './front/keuze'; // naam van de keuze: maat, inhoud, opslag
+import { useRegelFotos, RegelFoto } from './front/regelFoto'; // foto bij een regel in de winkelwagen
 import UgcGallery from './front/UgcGallery'; // klantfoto's en social (shoppable galerij)
 import { ProProductGrid } from './front/ProCards';
 import { ProProductView, shownAttributes, attrLabel, attrValue } from './front/ProProduct';
 import { CategoryHero, SortPills } from './front/CategoryHero';
 import { ProHeaderIcons } from './front/ProChrome';
-import { uitStijl, stijlenVan, useStijlen } from './front/stijlen'; // stijlen per branche, los geladen
+import { uitStijl, stijl, stijlenVan, useStijlen } from './front/stijlen'; // stijlen per branche, los geladen
 import { ProIcon } from './front/ProIcons';
 import { partDeliveries, returnCheckText, seasonAnnouncement } from './levering';
 // Service, markten en A/B-testen: contact/berichten, markt (submap, valuta, ?mk=), testvarianten.
 import { useShopService, applyAb, ContactPage, MessagesPage, OrderQuestion, ProductQuestionLink, SERVICE_PATHS } from './service/ShopService';
 import { marketRoot, withMarket } from './service/marketState';
-import ReturnPortal from './returns/ReturnPortal';
+import { luiePagina } from './front/luiePagina'; // pagina's die pas laden als iemand ze opent
 import { useShopMarketing, GiftProgress, FollowBrandButton, MailPreferences } from './marketing/ShopMarketing'; // webshop-marketing
 import { initPromoTracking } from './growth/promoTracking'; // banner-meting
 import { SizeAdviceNote, BracketingHint, MySizes } from './sizing/SizeAdvice'; // maatadvies en retourpreventie
@@ -69,6 +72,10 @@ import { LEGAL_PATHS, MAIN_ID, LegalRoutes, legalFooterLinks, SkipLink, ReportLi
 import { A11Y_CSS, productAlt } from './legal/a11y';
 import { useCatalogus, BrandIndex, BrandSalePage, SellPage, KeuzehulpResultBar } from './front/CatalogusViews'; // merken A-Z, sale per merk, verkopen, keuzehulp
 import { catalogFromQuery, catalogToSearch, keuzehulpOrder } from './front/catalogusKit';
+
+const CheckoutPlus = luiePagina(() => import('./checkout/CheckoutPlus'));
+const ThankYouPlus = luiePagina(() => import('./checkout/ThankYouPlus'));
+const ReturnPortal = luiePagina(() => import('./returns/ReturnPortal'));
 
 // Onderdelen van de branchestijlen: pas opgehaald als het thema van de winkel de stijl gebruikt (front/stijlen.js).
 const SpeelgoedGrid = uitStijl('speelgoed', 'SpeelgoedGrid');
@@ -80,7 +87,7 @@ const SpeelgoedCategoryHead = uitStijl('speelgoed', 'SpeelgoedCategoryHead');
 const INK = 'var(--shop-text, #111)'; const SUB = 'var(--shop-muted, #6b7280)'; const LINE = 'var(--shop-border, #e5e7eb)'; const BG = 'var(--shop-surface, #fafafa)';
 const btn = { background: 'var(--shop-primary, #111)', color: 'var(--shop-button-text, #fff)', border: 0, borderRadius: 'var(--shop-radius, 0)', padding: '11px 18px', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
 const ghost = { background: 'var(--shop-bg, #fff)', color: INK, border: `1px solid ${LINE}`, borderRadius: 'var(--shop-radius, 0)', padding: '9px 14px', fontSize: 14, cursor: 'pointer' };
-const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '10px 12px', fontSize: 15, background: 'var(--shop-bg, #fff)', color: INK };
+const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '10px 12px', fontSize: 16, background: 'var(--shop-bg, #fff)', color: INK };
 const label = { display: 'block', fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 6px' };
 // Prijzen tonen in de gekozen valuta (afrekenen blijft in euro: eurReal).
 let CUR = { code: 'EUR', rate: 1 };
@@ -98,17 +105,22 @@ const shopLang = () => { try { return window.localStorage.getItem('nimbi_languag
 function useApi(slug) {
   const base = `${API_BASE_URL}/api/store/${encodeURIComponent(slug)}`;
   const lang = shopLang();
-  return useCallback(async (path, { method = 'GET', body, token, raw } = {}) => {
+  const adres = useCallback((path, method = 'GET') => {
     // Productteksten in de gekozen taal (als de winkel ze vertaald heeft).
     const withLang = method === 'GET' && lang !== 'nl' && /^\/products/.test(path) ? `${path}${path.includes('?') ? '&' : '?'}lang=${encodeURIComponent(lang)}` : path;
+    return `${base}${withMarket(withLang, method)}`;
+  }, [base, lang]);
+  const api = useCallback(async (path, { method = 'GET', body, token, raw } = {}) => {
     // Toegang na de wachtwoordpagina of een voorbeeldlink (sessionStorage, front/themeKit.js).
-    const res = await fetch(`${base}${withMarket(withLang, method)}`, { method, headers: { ...shopHeaders(slug), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(adres(path, method), { method, headers: { ...shopHeaders(slug), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(metMailtaal(path, method, body, lang)) : undefined });
     if (raw && res.ok) return res.blob();
     const j = await res.json().catch(() => ({}));
     if (!res.ok || j.ok === false) { const e = new Error(translateError(j.message) || tNL("Er ging iets mis.")); e.field = j.field; e.status = res.status; e.code = j.code; e.redirect = j.redirect; throw e; }
     // Meldingen van de server ("Bedankt voor je review.") in de taal van de bezoeker.
     return j.data && typeof j.data === 'object' && typeof j.data.message === 'string' ? { ...j.data, message: translateError(j.data.message) } : j.data;
-  }, [base, lang, slug]);
+  }, [adres, slug, lang]);
+  api.begin = (path) => winkelLijst(slug, adres(path)); // productlijst die al met de pagina meekwam (front/storeData.js)
+  return api;
 }
 
 // root: BASE_PATH (src/config.js), eventueel met de submap van een markt.
@@ -121,7 +133,6 @@ function useRoute(root) {
 }
 
 const safeDecode = (v) => { try { return decodeURIComponent(v); } catch { return null; } };
-function Err({ text }) { return text ? <div role="alert" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', padding: '10px 12px', margin: '12px 0', fontSize: 14 }}>{text}</div> : null; }
 // ── Paginatitels (WCAG 2.4.2) ───────────────────────────────────────────────
 // Schermen zonder eigen titel krijgen "<scherm> · <winkel>"; product-, blog-, merk- en CMS-schermen zetten hun titel zelf.
 let SHOP_NAME = '';
@@ -153,9 +164,6 @@ function useRouteMessage(path) {
   }, [path]);
   return msg;
 }
-
-// Label om het veld heen: zo hoort de naam bij het invoerveld (schermlezers, klikken op de naam).
-function Field({ name, children }) { return <label style={{ display: 'block', marginBottom: 12 }}><span style={label}>{name}</span>{children}</label>; }
 
 // ── Zoekinzichten (anoniem, alleen tellingen): klik op zoekresultaat, product bekeken, in winkelwagen ──
 let TRACK_URL = null;
@@ -242,9 +250,9 @@ function Facet({ f, sel, toggle, setRange, setSale }) {
     return (
       <form style={box} onSubmit={apply}>{head}
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <input style={{ ...input, padding: '6px 8px', fontSize: 14 }} inputMode="decimal" placeholder={`€ ${f.min}`} value={min} onChange={(e) => setMin(e.target.value)} aria-label={tNL("Prijs vanaf")} onBlur={apply} />
+          <input style={{ ...input, padding: '6px 8px' }} inputMode="decimal" placeholder={`€ ${f.min}`} value={min} onChange={(e) => setMin(e.target.value)} aria-label={tNL("Prijs vanaf")} onBlur={apply} />
           <span>–</span>
-          <input style={{ ...input, padding: '6px 8px', fontSize: 14 }} inputMode="decimal" placeholder={`€ ${f.max}`} value={max} onChange={(e) => setMax(e.target.value)} aria-label={tNL("Prijs tot")} onBlur={apply} />
+          <input style={{ ...input, padding: '6px 8px' }} inputMode="decimal" placeholder={`€ ${f.max}`} value={max} onChange={(e) => setMax(e.target.value)} aria-label={tNL("Prijs tot")} onBlur={apply} />
         </div>
       </form>
     );
@@ -264,7 +272,7 @@ function Facet({ f, sel, toggle, setRange, setSale }) {
       </>
     : f.more > 0 ? <div style={{ fontSize: 12, color: SUB }}>{tNLt`en ${f.more} meer`}</div> : null;
   const zoekVeld = open && all.length > 15
-    ? <input style={{ ...input, padding: '6px 8px', fontSize: 14, marginBottom: 8 }} type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder={tNL("Zoeken")} aria-label={tNLt`Zoek in ${label}`} />
+    ? <input style={{ ...input, padding: '6px 8px', marginBottom: 8 }} type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder={tNL("Zoeken")} aria-label={tNLt`Zoek in ${label}`} />
     : null;
   const leeg = open && term && !shown.length ? <div style={{ fontSize: 13, color: SUB }}>{tNL("Niets gevonden.")}</div> : null;
   if (f.type === 'swatch') {
@@ -346,12 +354,12 @@ function CategoryNav({ tree, path, go, showTitle, showTrail = true, attrs = null
   return (
     <div style={{ marginBottom: 18 }}>
       {trail && showTrail && (
-        <nav aria-label={tNL("Kruimelpad")} style={{ fontSize: 14, marginBottom: 8 }}>
-          <a href="./" onClick={(e) => { e.preventDefault(); go('/producten'); }} style={crumb}>{tNL("Alle producten")}</a>
+        <nav aria-label={tNL("Kruimelpad")} className="shop-crumbs" style={{ fontSize: 14, marginBottom: 8 }}>
+          <a className="shop-tap" href="./" onClick={(e) => { e.preventDefault(); go('/producten'); }} style={crumb}>{tNL("Alle producten")}</a>
           {trail.map((n, i) => (
             <span key={n.path}>
               <span aria-hidden="true" style={{ color: SUB, margin: '0 6px' }}>/</span>
-              {i === trail.length - 1 ? <span aria-current="page" style={{ color: INK, textDecoration: 'underline' }}>{n.name}</span> : <a href={href(n)} onClick={(e) => open(e, n)} style={crumb}>{n.name}</a>}
+              {i === trail.length - 1 ? <span aria-current="page" style={{ color: INK, textDecoration: 'underline' }}>{n.name}</span> : <a className="shop-tap" href={href(n)} onClick={(e) => open(e, n)} style={crumb}>{n.name}</a>}
             </span>
           ))}
         </nav>
@@ -361,7 +369,7 @@ function CategoryNav({ tree, path, go, showTitle, showTrail = true, attrs = null
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: node ? 'center' : 'flex-start' }} aria-label={tNL("Categorieën")}>
           {kids.map((k) => (
             <a key={k.path} href={href(k)} onClick={(e) => open(e, k)}
-              style={{ border: `1px solid ${LINE}`, borderRadius: 999, padding: '7px 16px', fontSize: 14, color: INK, textDecoration: 'none', background: '#fff' }}>
+              style={{ border: `1px solid ${LINE}`, borderRadius: 999, padding: '7px 16px', fontSize: 14, color: INK, textDecoration: 'none', background: 'var(--shop-bg, #fff)' }}>
               {k.name} <span style={{ color: SUB, fontSize: 12 }}>{k.count}</span>
             </a>
           ))}
@@ -435,6 +443,8 @@ function Catalog({ api, go, query, collection = null, addLines = null, embedded 
   const toggle = (key, value) => { setSel((s) => { const has = s[key].map((x) => String(x).toLowerCase()).includes(String(value).toLowerCase()); return { ...s, [key]: has ? s[key].filter((x) => String(x).toLowerCase() !== String(value).toLowerCase()) : (key === 'category' ? [value] : [...s[key], value]) }; }); setOffset(0); };
   const set = (k) => (e) => { setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })); setOffset(0); };
   const clearAll = () => { setSel(emptySel); setF((x) => ({ ...x, attr: '', min: '', max: '', sale: false })); setOffset(0); };
+  const smal = useNarrow();
+  const leeg = !!res && !res.total && !!search && !Object.values(sel).some((x) => x.length) && !f.min && !f.max && !f.sale && !f.attr; // niets gevonden: niets te filteren of te sorteren
   const sel2 = { ...input, width: 'auto', minWidth: 150, padding: '8px 10px', fontSize: 14 };
   const facets = res?.facets || [];
   // Een stijl kan de kenmerkfilters vooraan zetten, per categorie kiezen welke tellen en filternamen aanpassen.
@@ -465,12 +475,32 @@ function Catalog({ api, go, query, collection = null, addLines = null, embedded 
     const uspSec = (look.theme?.home?.sections || []).find((x) => x?.type === 'usp_bar' && x.enabled !== false);
     const usps = (uspSec?.settings?.items || []).map((x) => x?.text).filter(Boolean).slice(0, 4);
     if (!usps.length) { if (returnCheckText(look.info)) usps.push(returnCheckText(look.info)); usps.push(tNL("Veilig betalen")); }
-    heroEl = <CategoryHero crumbs={crumbs} eyebrow={eyebrow} title={title} total={res ? total : null} facets={facets} usps={usps} resultsId="shop-results" root={root} go={go}
+    heroEl = <CategoryHero crumbs={crumbs} eyebrow={eyebrow} title={title} total={res ? total : null} laden={!res && !err} facets={facets} usps={usps} resultsId="shop-results" root={root} go={go}
       onBrand={(b) => toggle('brand', b)} />;
     // Stijl Speelgoed en baby: kop met leeftijdsknoppen en subcategorieën.
     if (look.theme.layout.category_header === 'speelgoed') heroEl = <SpeelgoedCategoryHead crumbs={crumbs} title={title} total={res ? total : null} kids={node ? node.children : tree}
       attrs={attrs} attr={f.attr} onAttr={(v) => { setF((x) => ({ ...x, attr: v })); setOffset(0); }} root={root} go={go} />;
   }
+  // Ook zolang de resultaten laden staat de filterknop er al, anders schuift de lijst op een telefoon omlaag.
+  const filterKnop = !collection && (!res || facets.some((fc) => fc.key !== 'category')) ? (
+    <button type="button" className="shop-filter-knop" style={{ ...ghost, ...(smal ? {} : { width: '100%', marginBottom: 6 }) }} onClick={() => setShowFilters((x) => !x)} aria-expanded={showFilters}>{showFilters ? tNL("Filters verbergen") : tNLt`Filters${chips.length ? ` (${chips.length})` : ''}`}</button>
+  ) : null;
+  const sorteer = hero ? <SortPills value={f.sort} onChange={(v) => { setF((x) => ({ ...x, sort: v })); setOffset(0); }} total={res ? total : null} /> : (
+            <select style={sel2} value={f.sort} onChange={set('sort')} aria-label={tNL("Sorteren")}>
+              <option value="">{tNL("Aanbevolen")}</option><option value="popular">{tNL("Populair")}</option><option value="newest">{tNL("Nieuwste")}</option>
+              <option value="price_asc">{tNL("Prijs laag-hoog")}</option><option value="price_desc">{tNL("Prijs hoog-laag")}</option><option value="title">{tNL("Naam")}</option>
+            </select>
+  );
+  const chipRij = (
+          <>
+            {chips.map((c) => (
+              <button key={`${c.k}-${c.v || c.label}`} type="button" style={{ ...ghost, padding: '5px 10px', fontSize: 13, borderRadius: 999 }}
+                onClick={() => { if (c.k === 'price') { setF((x) => ({ ...x, min: '', max: '' })); setOffset(0); } else if (c.k === 'sale') { setF((x) => ({ ...x, sale: false })); setOffset(0); } else toggle(c.k, c.v); }}
+                aria-label={tNLt`Filter ${c.label} weghalen`}>{c.label} ×</button>
+            ))}
+            {chips.length > 1 && <button type="button" style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 13 }} onClick={clearAll}>{tNL("Alles wissen")}</button>}
+          </>
+  );
   return (
     <div>
       {heroEl}
@@ -527,39 +557,37 @@ function Catalog({ api, go, query, collection = null, addLines = null, embedded 
           <button type="button" style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 14, color: INK }} onClick={() => { setUnderstand(false); setOffset(0); }}>{tNL("Zoek zonder deze filters")}</button>
         </div>
       )}
+      {/* Op een telefoon staan Filters en sorteren samen boven de lijst; het paneel opent eronder. */}
+      {smal && !leeg && <div className="shop-lijst-balk" id={hero ? 'shop-results' : undefined} style={{ scrollMarginTop: hero ? 90 : undefined }}>{filterKnop}{sorteer}</div>}
+      {smal && !leeg && <div className="shop-lijst-regel">
+            {chipRij}
+            {!search && <span style={{ visibility: res ? undefined : 'hidden' }}>{tNLt`${total} producten`}</span>}
+            <RankingNote go={go} root={root} />
+      </div>}
       <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        {/* Ook zolang de resultaten laden (de filterknop staat er al), anders schuift de lijst op een telefoon omlaag. */}
-        {!collection && (!res || facets.some((fc) => fc.key !== 'category')) && (
-          <aside style={{ flex: '1 1 220px', maxWidth: showFilters ? 280 : 'none', minWidth: 200 }} aria-label={tNL("Filters")}>
-            <button type="button" style={{ ...ghost, width: '100%', marginBottom: 6 }} onClick={() => setShowFilters((x) => !x)} aria-expanded={showFilters}>{showFilters ? tNL("Filters verbergen") : tNLt`Filters${chips.length ? ` (${chips.length})` : ''}`}</button>
+        {filterKnop && (!smal || showFilters) && (
+          <aside style={{ flex: '1 1 220px', maxWidth: showFilters && !smal ? 280 : 'none', minWidth: 200 }} aria-label={tNL("Filters")}>
+            {smal ? <button type="button" className="shop-filter-dicht" style={ghost} onClick={() => setShowFilters(false)} aria-expanded>{tNL("Filters verbergen")}</button> : filterKnop}
             {showFilters && <>
               {looks.specsFirst && attrFilters}
-              {facets.filter((fc) => fc.key !== 'category').map((fc) => <Facet key={`${fc.key}-${fc.key === 'price' ? `${f.min}-${f.max}` : ''}`} f={looks.label?.(fc) || fc} sel={sel}
+              {facets.filter((fc) => fc.key !== 'category').map((fc) => <Facet key={`${fc.key}-${fc.key === 'price' ? `${f.min}-${f.max}` : ''}`} f={looks.label?.(fc) || maatFilter(fc, stijl(look.theme?.layout?.product_page)?.keuzeNaam)} sel={sel}
                 toggle={toggle} setRange={(a, b) => { setF((x) => ({ ...x, min: a, max: b })); setOffset(0); }} setSale={(v) => { setF((x) => ({ ...x, sale: v })); setOffset(0); }} />)}
               {!looks.specsFirst && attrFilters}
             </>}
           </aside>
         )}
         {/* Tot de resultaten er zijn een schermhoogte vrijhouden: anders staat de voettekst in beeld en springt die weg. */}
-        <div id={hero ? 'shop-results' : undefined} style={{ flex: '999 1 420px', minWidth: 0, minHeight: res || embedded ? undefined : '100vh', scrollMarginTop: hero ? 140 : undefined }}>
-          {hero && <SortPills value={f.sort} onChange={(v) => { setF((x) => ({ ...x, sort: v })); setOffset(0); }} total={res ? total : null} />}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
-            {chips.map((c) => (
-              <button key={`${c.k}-${c.v || c.label}`} type="button" style={{ ...ghost, padding: '5px 10px', fontSize: 13, borderRadius: 999 }}
-                onClick={() => { if (c.k === 'price') { setF((x) => ({ ...x, min: '', max: '' })); setOffset(0); } else if (c.k === 'sale') { setF((x) => ({ ...x, sale: false })); setOffset(0); } else toggle(c.k, c.v); }}
-                aria-label={tNLt`Filter ${c.label} weghalen`}>{c.label} ×</button>
-            ))}
-            {chips.length > 1 && <button type="button" style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 13 }} onClick={clearAll}>{tNL("Alles wissen")}</button>}
+        <div id={hero && !smal ? 'shop-results' : undefined} style={{ flex: '999 1 420px', minWidth: 0, minHeight: res || embedded ? undefined : '100vh', scrollMarginTop: hero ? 140 : undefined }}>
+          {hero && !smal && sorteer}
+          {!smal && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
+            {chipRij}
             <span style={{ flex: 1 }} />
             {!search && !hero && <span style={{ color: SUB, fontSize: 14 }}>{tNLt`${total} producten`}</span>}
-            {!hero && <select style={sel2} value={f.sort} onChange={set('sort')} aria-label={tNL("Sorteren")}>
-              <option value="">{tNL("Aanbevolen")}</option><option value="popular">{tNL("Populair")}</option><option value="newest">{tNL("Nieuwste")}</option>
-              <option value="price_asc">{tNL("Prijs laag-hoog")}</option><option value="price_desc">{tNL("Prijs hoog-laag")}</option><option value="title">{tNL("Naam")}</option>
-            </select>}
+            {!hero && sorteer}
             <RankingNote go={go} root={root} />
-          </div>
+          </div>}
           {res && total === 0 && (
-            <div style={{ padding: '24px 0' }}>
+            <div className="shop-leeg" style={{ padding: '24px 0' }}>
               <p style={{ fontSize: 15 }}>{search ? tNLt`Niets gevonden voor "${search}". Probeer een ander woord of minder filters.` : tNL("Geen producten met deze filters.")}</p>
               {chips.length > 0 && <button type="button" style={ghost} onClick={clearAll}>{tNL("Filters wissen")}</button>}
               {search && <WidgetRows key={search} api={api} page="search_empty" go={go}
@@ -567,7 +595,7 @@ function Catalog({ api, go, query, collection = null, addLines = null, embedded 
             </div>
           )}
           <ProductGrid items={items} go={go} onPick={onPick} />
-          {items.length < total && <div style={{ textAlign: 'center', marginTop: 24 }}><button type="button" style={ghost} onClick={() => setOffset(items.length)}>{tNL("Meer laden")}</button></div>}
+          {items.length < total && <div style={{ textAlign: 'center', marginTop: 24 }}><button type="button" style={{ ...ghost, minHeight: 44 }} onClick={() => setOffset(items.length)}>{tNL("Meer laden")}</button></div>}
         </div>
       </div>
     </div>
@@ -743,7 +771,7 @@ export function Product({ api, refId, addToCart, go, token, wish, compare, wcfg,
   useEffect(() => { if (p?.title) document.title = SHOP_NAME ? `${p.title} · ${SHOP_NAME}` : p.title; }, [p?.title]); // paginatitel (WCAG 2.4.2)
   useEffect(() => { setP(null); setVariant(null); setPers({}); setMissing([]); api(`/products/${encodeURIComponent(refId)}`).then((d) => { const cw0 = initialColorway(d); setP(d); setCw(cw0); setImg(0); keepRefInUrl(refId, d.ref, d.slug); track([{ type: 'view', ref: d.ref }]); trackShop('view_item', { items: [{ ref: d.ref, title: d.title, brand: d.brand, price: d.variants[0]?.price, quantity: 1 }] }); setVariant(firstVariant(d, cw0)); }).catch((e) => { if (e.code === 'gone' && e.redirect) leaveGoneProduct(root, e.redirect); else setErr(e.message); }); }, [api, refId, root]);
   if (err && !p) return <Err text={err} />;
-  if (!p) return <div style={{ color: SUB }}>{tNL("Laden…")}</div>;
+  if (!p) return <div style={{ color: SUB, minHeight: '100vh' }}>{tNL("Laden…")}</div>;
   const preorder = extras?.preorder || null;
   // Kleurvarianten: kleurkeuze boven de maten; foto's, maten, prijs en voorraad volgen de gekozen kleur.
   const colorways = colorwaysOf(p);
@@ -753,7 +781,11 @@ export function Product({ api, refId, addToCart, go, token, wish, compare, wcfg,
   const pickColorway = (key) => { setCw(key); setImg(0); setVariant(switchColorway(p, key, variant, { preorder: !!preorder })); setErr(null); };
   const lineFor = () => { const props = personalisationState(extras?.personalisation, pers).properties; return { ref: p.ref, sku_ref: variant.sku_ref, quantity: qty, ...(props ? { properties: props } : {}), ...productTypeLine(pt) }; };
   const ready = () => {
-    if (!variant) { setErr(tNL("Kies eerst een maat.")); return false; }
+    if (!variant) {
+      const maten = sizeVariants.map((v) => v.size).filter(Boolean);
+      setErr(kiesMelding((stijl(look.theme?.layout?.product_page)?.keuzeNaam || keuzeNaamVan)(maten) || tNL("Uitvoering")));
+      return false;
+    }
     const st = personalisationState(extras?.personalisation, pers);
     setMissing(st.missing);
     if (st.missing.length) { setErr(tNL("Vul de verplichte personalisatie in.")); return false; }
@@ -863,13 +895,12 @@ function Summary({ q }) {
 }
 function GiftInput({ update, cart, setErr }) {
   const [code, setCode] = useState('');
-  const add = () => update({ gift_card_code: code }).then(() => setCode('')).catch((e) => setErr(e.message));
+  const add = () => update({ gift_card_code: code }).then(() => setCode('')).catch(setErr);
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input style={input} placeholder={tNL("Cadeaubon of tegoed")} aria-label={tNL("Cadeaubon of tegoed")} value={code} onChange={(e) => setCode(e.target.value)} />
-        <button type="button" style={ghost} onClick={add}>{tNL("Toevoegen")}</button>
-      </div>
+      <Field name={tNL("Cadeaubon of tegoed")} field="gift_card_code" style={{ marginBottom: 0 }} after={<button type="button" style={ghost} onClick={add}>{tNL("Toevoegen")}</button>}>
+        <input style={input} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
+      </Field>
       {(cart.quote.gift_cards || []).map((g) => <div key={g.last4} style={{ fontSize: 14, color: '#166534', marginTop: 6 }}>{tNLt`Cadeaubon …${g.last4}: ${eur(g.applied)} gebruikt`} <button type="button" style={{ background: 'none', border: 0, color: SUB, textDecoration: 'underline', cursor: 'pointer' }} onClick={() => update({ remove_gift_card: g.last4 })}>{tNL("Weghalen")}</button></div>)}
     </div>
   );
@@ -898,58 +929,59 @@ function Cart({ cart, update, go, countries, api, token, account, wcfg }) {
   const mk = useShopMarketing(api, shopSlug()); // cadeau bij besteding (marketing/ShopMarketing.jsx)
   const [code, setCode] = useState('');
   const [err, setErr] = useState(null);
-  if (!cart) return <div><h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Winkelwagen")}</h1><p style={{ color: SUB }}>{tNL("Je winkelwagen is leeg.")}</p><button type="button" style={ghost} onClick={() => go('/')}>{tNL("Verder winkelen")}</button></div>;
+  const foto = useRegelFotos(api, (cart?.quote?.parts || []).flatMap((p) => p.lines || []));
+  if (!cart) return <div className="shop-leeg"><h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Winkelwagen")}</h1><p style={{ color: SUB }}>{tNL("Je winkelwagen is leeg.")}</p><button type="button" style={ghost} onClick={() => go('/')}>{tNL("Verder winkelen")}</button></div>;
   const lines = cart.quote.parts.flatMap((p) => p.lines.map((l) => ({ ...l, merchant: p.merchant }))).filter((l) => !l.free_gift); // het cadeau staat in GiftProgress
-  const setLines = (fn) => update({ lines: fn(lines.map((l) => ({ ref: l.ref, sku_ref: l.sku_ref, quantity: l.quantity, ...(l.properties ? { properties: l.properties } : {}), ...(l.service ? { service: l.service } : {}) }))) }).catch((e) => setErr(e.message));
-  if (!lines.length) return <div><h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Winkelwagen")}</h1><CartNotices cart={cart} /><p style={{ color: SUB }}>{tNL("Je winkelwagen is leeg.")}</p><button type="button" style={ghost} onClick={() => go('/')}>{tNL("Verder winkelen")}</button></div>;
+  const setLines = (fn) => update({ lines: fn(lines.map((l) => ({ ref: l.ref, sku_ref: l.sku_ref, quantity: l.quantity, ...(l.properties ? { properties: l.properties } : {}), ...(l.service ? { service: l.service } : {}) }))) }).catch(setErr);
+  if (!lines.length) return <div className="shop-leeg"><h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Winkelwagen")}</h1><CartNotices cart={cart} /><p style={{ color: SUB }}>{tNL("Je winkelwagen is leeg.")}</p><button type="button" style={ghost} onClick={() => go('/')}>{tNL("Verder winkelen")}</button></div>;
   return (
-    <>
+    <FormErrors error={err}>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32 }}>
       <div>
         <h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Winkelwagen")}</h1>
         {wcfg?.free_shipping_bar?.enabled !== false && <FreeShippingBar api={api} cart={cart} />}
-        <GiftProgress gift={cart.gift} cfg={mk} onDecline={(id) => update({ decline_gift: id }).catch((e) => setErr(e.message))} onRestore={(id) => update({ restore_gift: id }).catch((e) => setErr(e.message))} />
+        <GiftProgress gift={cart.gift} cfg={mk} onDecline={(id) => update({ decline_gift: id }).catch(setErr)} onRestore={(id) => update({ restore_gift: id }).catch(setErr)} />
         <BracketingHint api={api} lines={lines} token={token} onKeepOnly={(ref, color, size) => setLines((ls) => ls.filter((_, j) => !(lines[j].ref === ref && String(lines[j].color || '').toLowerCase() === String(color || '').toLowerCase() && lines[j].size && lines[j].size !== size)))} />
         <CartNotices cart={cart} />
         {lines.map((l, i) => (
-          <div key={`${l.sku_ref}-${i}`} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 0', borderBottom: `1px solid ${LINE}` }}>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15 }}>{l.title}</div>
+          <div key={`${l.sku_ref}-${i}`} className="shop-mandregel">
+            <RegelFoto src={foto(l)} />
+            <div className="shop-mandtekst">
+              <a className="shop-mandnaam" style={{ fontSize: 15 }} href={productHref(l)} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); go(productPath(l)); }}>{l.title}</a>
               <div style={{ fontSize: 13, color: SUB }}>{[l.bundle ? `${tNL("Set")}: ${l.bundle}` : null, l.color, l.size, l.brand, merchantHidden() ? null : l.merchant?.name].filter(Boolean).join(' · ')}</div>
               <LineProps line={l} />
             </div>
-            <select style={{ ...input, width: 70, padding: '6px 8px' }} aria-label={tNLt`Aantal ${l.title}`} value={l.quantity} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)))}>
+            <select className="shop-mandaantal" style={{ ...input, width: 70, minHeight: 44, padding: '6px 8px' }} aria-label={tNLt`Aantal ${l.title}`} value={l.quantity} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)))}>
               {Array.from({ length: 10 }, (_, k) => <option key={k + 1} value={k + 1}>{k + 1}</option>)}</select>
-            <div style={{ width: 90, textAlign: 'right', fontSize: 15 }}>{l.price_rule && l.list_price > l.price && <s style={{ color: SUB, fontSize: 12, display: 'block' }}>{eur(l.list_price * l.quantity)}</s>}{eur(l.total)}</div>
-            <button type="button" aria-label={tNL("Verwijderen")} style={{ ...ghost, padding: '6px 10px' }} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button>
+            <div className="shop-mandprijs" style={{ fontSize: 15 }}>{l.price_rule && l.list_price > l.price && <s style={{ color: SUB, fontSize: 12, display: 'block' }}>{eur(l.list_price * l.quantity)}</s>}{eur(l.total)}</div>
+            <button type="button" className="shop-mandweg" aria-label={`${tNL("Verwijderen")}: ${l.title}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-          <input style={input} placeholder={tNL("Kortingscode")} aria-label={tNL("Kortingscode")} value={code} onChange={(e) => setCode(e.target.value)} />
-          <button type="button" style={ghost} onClick={() => update({ voucher_code: code }).catch((e) => setErr(e.message))}>{tNL("Toepassen")}</button>
-        </div>
-        {cart.voucher && (cart.voucher.ok
-          ? (cart.voucher.automatic
-            ? <div style={{ fontSize: 14, color: '#166534', marginTop: 6 }}>{tNLt`Actie: ${cart.voucher.description || cart.voucher.code}`}{cart.voucher.rejected?.reason ? <div style={{ color: '#991b1b' }}>{cart.voucher.rejected.reason}</div> : null}</div>
-            : <div style={{ fontSize: 14, color: '#166534', marginTop: 6 }}>{tNLt`Code ${cart.voucher.code} toegepast.`} <button type="button" style={{ background: 'none', border: 0, color: SUB, textDecoration: 'underline', cursor: 'pointer' }} onClick={() => update({ voucher_code: '' })}>{tNL("Weghalen")}</button></div>)
-          : <Err text={cart.voucher.reason} />)}
-        <GiftInput update={update} cart={cart} setErr={setErr} />
-        <QuoteRequest api={api} cart={cart} token={token} account={account} />
-        <Err text={err} />
       </div>
       <div>
         <Field name={tNL("Bezorgen in")}>
-          <select style={input} value={cart.country} onChange={(e) => update({ country: e.target.value }).catch((x) => setErr(x.message))}>{countries.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}</select>
+          <select style={input} value={cart.country} onChange={(e) => update({ country: e.target.value }).catch(setErr)}>{countries.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}</select>
         </Field>
         {cart.quote.undeliverable?.length > 0 && <Err text={tNL("Naar dit land kan niet alles in je winkelwagen bezorgd worden.")} />}
         <Summary q={cart.quote} />
-        <button type="button" style={{ ...btn, width: '100%', marginTop: 12 }} disabled={cart.quote.undeliverable?.length > 0} onClick={() => go('/afrekenen')}>{tNL("Afrekenen")}</button>
+        <Err text={err} />
+        <button type="button" style={{ ...btn, width: '100%', marginTop: 12, minHeight: 48 }} disabled={cart.quote.undeliverable?.length > 0} onClick={() => go('/afrekenen')}>{tNL("Afrekenen")}</button>
         {token && account?.addresses?.length > 0 && plusCfg.express?.one_step && <QuickCheckoutButton go={go} disabled={cart.quote.undeliverable?.length > 0} />}
         <ExpressPayButtons api={api} go={go} plus={plusCfg} token={token} getCart={async () => cart} estimate={cart.quote.amount_due ?? cart.quote.total} disabled={cart.quote.undeliverable?.length > 0} />
+        {/* Codes en offerte onder Afrekenen: de meeste kopers hebben ze niet nodig. */}
+        <Field name={tNL("Kortingscode")} field="voucher_code" error={cart.voucher && !cart.voucher.ok ? cart.voucher.reason : null} style={{ margin: '16px 0 0' }}
+          after={<button type="button" style={ghost} onClick={() => update({ voucher_code: code }).catch(setErr)}>{tNL("Toepassen")}</button>}>
+          <input style={input} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
+        </Field>
+        {cart.voucher?.ok && (cart.voucher.automatic
+            ? <div style={{ fontSize: 14, color: '#166534', marginTop: 6 }}>{tNLt`Actie: ${cart.voucher.description || cart.voucher.code}`}{cart.voucher.rejected?.reason ? <div style={{ color: '#991b1b' }}>{cart.voucher.rejected.reason}</div> : null}</div>
+            : <div style={{ fontSize: 14, color: '#166534', marginTop: 6 }}>{tNLt`Code ${cart.voucher.code} toegepast.`} <button type="button" style={{ background: 'none', border: 0, color: SUB, textDecoration: 'underline', cursor: 'pointer' }} onClick={() => update({ voucher_code: '' })}>{tNL("Weghalen")}</button></div>)}
+        <GiftInput update={update} cart={cart} setErr={setErr} />
+        <QuoteRequest api={api} cart={cart} token={token} account={account} />
       </div>
     </div>
     <WidgetRows api={api} page="cart" cart={cart} go={go} token={token} />
-    </>
+    </FormErrors>
   );
 }
 
@@ -996,23 +1028,27 @@ function ComplaintBox({ o, api, creds }) {
     try { const r = await fetch(`${API_BASE_URL}/api/store/${encodeURIComponent(shopSlug())}/complaints/upload?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file }); const j = await r.json(); if (!r.ok) throw new Error(translateError(j.message) || tNL("Uploaden mislukt.")); setFiles([...files, j.data]); }
     catch (x) { setErr(x.message); } finally { e.target.value = ''; }
   };
-  const send = async () => { setErr(null); try { const d = await api('/complaints', { method: 'POST', body: { ...creds, ...f, attachments: files } }); setMsg(d.message); } catch (x) { setErr(x.message); } };
+  const send = async () => { setErr(null); try { const d = await api('/complaints', { method: 'POST', body: { ...creds, ...f, attachments: files } }); setMsg(d.message); } catch (x) { setErr(x); } };
   if (msg) return <p style={{ color: '#166534', fontSize: 14 }}>{msg}</p>;
   return (
-    <div style={{ border: `1px solid ${LINE}`, padding: 14, marginTop: 10 }}>
+    <FormErrors error={err}><div style={{ border: `1px solid ${LINE}`, padding: 14, marginTop: 10 }}>
       {o.shipments.length > 1 && <Field name={merchantHidden() ? tNL("Over welke zending?") : tNL("Over welke winkel?")}><select style={input} value={f.merchant_order} onChange={(e) => setF({ ...f, merchant_order: e.target.value })}><option value="">{tNL("De hele bestelling")}</option>{o.shipments.map((s) => <option key={s.number} value={s.number}>{(!merchantHidden() && s.merchant) || s.number}</option>)}</select></Field>}
-      <Field name={tNL("Onderwerp")}><input style={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={120} /></Field>
-      <Field name={tNL("Wat is er gebeurd?")}><textarea style={{ ...input, minHeight: 100 }} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></Field>
+      <Field name={tNL("Onderwerp")} field="subject"><input style={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={120} /></Field>
+      <Field name={tNL("Wat is er gebeurd?")} field="message"><textarea style={{ ...input, minHeight: 100 }} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></Field>
       <label style={{ ...ghost, display: 'inline-block', cursor: 'pointer' }}>{tNL("Foto of PDF toevoegen")}<input type="file" accept="image/*,application/pdf" onChange={upload} style={{ display: 'none' }} /></label>
       {files.map((x) => <div key={x.url} style={{ fontSize: 13 }}>{x.name}</div>)}
       <div><button type="button" style={{ ...btn, marginTop: 10 }} onClick={send}>{tNL("Versturen")}</button></div><Err text={err} />
-    </div>
+    </div></FormErrors>
   );
 }
 function ComplaintThreads({ api, creds }) {
   const [list, setList] = useState([]); const [text, setText] = useState({}); const [err, setErr] = useState(null);
   const load = useCallback(() => api('/complaints/list', { method: 'POST', body: creds }).then(setList).catch(() => {}), [api, creds]);
   useEffect(() => { load(); }, [load]);
+  const reply = async (id) => {
+    setErr(null);
+    try { await api(`/complaints/${id}/reply`, { method: 'POST', body: { ...creds, message: text[id] } }); setText({ ...text, [id]: '' }); load(); } catch (x) { setErr({ id, text: x.message }); }
+  };
   if (!list.length) return null;
   return (
     <div style={{ marginTop: 16 }}>
@@ -1021,10 +1057,10 @@ function ComplaintThreads({ api, creds }) {
         <div key={k.id} style={{ borderTop: `1px solid ${LINE}`, padding: '8px 0', fontSize: 14 }}>
           <b>{k.number}</b> · {k.subject} · {k.status === 'closed' ? tNL("afgesloten") : tNL("open")}
           {k.messages.map((m, i) => <div key={i} style={{ borderLeft: `3px solid ${m.author === 'customer' ? LINE : INK}`, padding: '4px 10px', margin: '6px 0' }}><div style={{ color: SUB, fontSize: 12 }}>{m.author === 'customer' ? tNL("Jij") : tNL("Winkel")}</div><div style={{ whiteSpace: 'pre-line' }}>{m.body}</div></div>)}
-          {k.status !== 'closed' && <div style={{ display: 'flex', gap: 8 }}><input style={input} value={text[k.id] || ''} onChange={(e) => setText({ ...text, [k.id]: e.target.value })} placeholder={tNL("Reageer")} aria-label={tNL("Reageer")} />
-            <button type="button" style={ghost} onClick={async () => { try { await api(`/complaints/${k.id}/reply`, { method: 'POST', body: { ...creds, message: text[k.id] } }); setText({ ...text, [k.id]: '' }); load(); } catch (x) { setErr(x.message); } }}>{tNL("Versturen")}</button></div>}
+          {k.status !== 'closed' && <Field name={tNL("Je reactie")} error={err?.id === k.id ? err.text : null} after={<button type="button" style={ghost} onClick={() => reply(k.id)}>{tNL("Versturen")}</button>}>
+            <input style={input} value={text[k.id] || ''} onChange={(e) => setText({ ...text, [k.id]: e.target.value })} /></Field>}
         </div>
-      ))}<Err text={err} />
+      ))}
     </div>
   );
 }
@@ -1090,7 +1126,7 @@ function Account({ api, token, setToken, root, cartKey, cart, addLines, go }) {
       if (mode === 'reset') { const d = await api('/account/password-reset', { method: 'POST', body: { email: f.email, reset_url: `${window.location.origin}${root}/wachtwoord` } }); setMsg(d.message); return; }
       const d = await api(mode === 'login' ? '/account/login' : '/account/register', { method: 'POST', body: f });
       setToken(d.token);
-    } catch (x) { setErr(x.message); }
+    } catch (x) { setErr(x); }
   };
   const plusCfg = usePlusConfig(api, shopSlug()) || {};
   if (token && me) return (
@@ -1127,33 +1163,33 @@ function Account({ api, token, setToken, root, cartKey, cart, addLines, go }) {
       {mode === 'code' ? <CodeLogin api={api} setToken={setToken} onCancel={() => setMode('login')} /> : <>
       {mode === 'login' && <PasskeyLogin api={api} setToken={setToken} />}
       <SocialLogin api={api} token={token} setToken={setToken} mode={mode} />
-      <form onSubmit={submit}>
+      <FormErrors error={err}><form onSubmit={submit}>
         {mode === 'register' && <><Field name={tNL("Voornaam")}><input style={input} value={f.first_name} onChange={set('first_name')} /></Field><Field name={tNL("Achternaam")}><input style={input} value={f.last_name} onChange={set('last_name')} /></Field></>}
-        <Field name={tNL("E-mailadres")}><input style={input} type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
-        {mode !== 'reset' && <Field name={tNL("Wachtwoord")}><input style={input} type="password" required value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>}
+        <Field name={tNL("E-mailadres")} field="email"><input style={input} type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
+        {mode !== 'reset' && <Field name={tNL("Wachtwoord")} field="password" hint={mode === 'register' ? tNL("Minimaal 10 tekens.") : null}><input style={input} type="password" required value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>}
         <button type="submit" style={btn}>{mode === 'register' ? tNL("Account aanmaken") : mode === 'reset' ? tNL("Stuur een link") : tNL("Inloggen")}</button>
       </form>
-      <Err text={err} />
+      <Err text={err} /></FormErrors>
       {msg && <p style={{ fontSize: 14, color: '#166534' }}>{msg}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginTop: 16, fontSize: 14 }}>
-        {mode !== 'login' && <button type="button" style={accLink} onClick={() => setMode('login')}>{tNL("Inloggen")}</button>}
-        {mode !== 'register' && <button type="button" style={accLink} onClick={() => setMode('register')}>{tNL("Account aanmaken")}</button>}
-        {mode !== 'reset' && <button type="button" style={accLink} onClick={() => setMode('reset')}>{tNL("Wachtwoord vergeten")}</button>}
-        {mode === 'login' && plusCfg.code_login && <button type="button" style={accLink} onClick={() => setMode('code')}>{tNL("Inloggen met een code")}</button>}
+        {mode !== 'login' && <button type="button" className="shop-tap" style={accLink} onClick={() => setMode('login')}>{tNL("Inloggen")}</button>}
+        {mode !== 'register' && <button type="button" className="shop-tap" style={accLink} onClick={() => setMode('register')}>{tNL("Account aanmaken")}</button>}
+        {mode !== 'reset' && <button type="button" className="shop-tap" style={accLink} onClick={() => setMode('reset')}>{tNL("Wachtwoord vergeten")}</button>}
+        {mode === 'login' && plusCfg.code_login && <button type="button" className="shop-tap" style={accLink} onClick={() => setMode('code')}>{tNL("Inloggen met een code")}</button>}
       </div></>}
     </div>
   );
 }
 function NewPassword({ api, query, setToken, go }) {
   const [pw, setPw] = useState(''); const [err, setErr] = useState(null);
-  const save = async (e) => { e.preventDefault(); setErr(null); try { const d = await api('/account/password-reset/confirm', { method: 'POST', body: { token: query.get('token'), password: pw } }); setToken(d.token); go('/account'); } catch (x) { setErr(x.message); } };
+  const save = async (e) => { e.preventDefault(); setErr(null); try { const d = await api('/account/password-reset/confirm', { method: 'POST', body: { token: query.get('token'), password: pw } }); setToken(d.token); go('/account'); } catch (x) { setErr(x); } };
   return (
-    <form onSubmit={save} style={{ maxWidth: 420 }}>
+    <FormErrors error={err}><form onSubmit={save} style={{ maxWidth: 420 }}>
       <h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Nieuw wachtwoord")}</h1>
-      <Field name={tNL("Nieuw wachtwoord, minimaal 10 tekens")}><input style={input} type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" required /></Field>
+      <Field name={tNL("Nieuw wachtwoord, minimaal 10 tekens")} field="password"><input style={input} type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" required /></Field>
       <button type="submit" style={btn}>{tNL("Opslaan")}</button>
       <Err text={err} />
-    </form>
+    </form></FormErrors>
   );
 }
 
@@ -1203,8 +1239,8 @@ function QuickOrder({ api, addLines, go }) {
     <div style={{ maxWidth: 640 }}>
       <h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Snel bestellen")}</h1>
       <p style={{ color: SUB, fontSize: 14 }}>{tNL("Eén artikel per regel: artikelnummer, SKU of EAN, en eventueel het aantal. Bijvoorbeeld: 8712345678901 2")}</p>
-      <textarea style={{ ...input, minHeight: 160, fontFamily: 'monospace' }} aria-label={tNL("Artikelen")} value={text} onChange={(e) => setText(e.target.value)} />
-      <button type="button" style={{ ...btn, marginTop: 10 }} onClick={find}>{tNL("Zoeken")}</button>
+      <Field name={tNL("Artikelen")}><textarea style={{ ...input, minHeight: 160, fontFamily: 'monospace' }} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+      <button type="button" style={btn} onClick={find}>{tNL("Zoeken")}</button>
       <Err text={err} />
       {res && (
         <div style={{ marginTop: 14 }}>
@@ -1235,7 +1271,7 @@ function BusinessBox({ api, token }) {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const submit = async (e) => {
     e.preventDefault(); setErr(null);
-    try { const d = await api('/account/business', { method: 'POST', token, body: f }); setMsg(d.message); setOpen(false); load(); } catch (x) { setErr(x.message); }
+    try { const d = await api('/account/business', { method: 'POST', token, body: f }); setMsg(d.message); setOpen(false); load(); } catch (x) { setErr(x); }
   };
   return (
     <div style={{ marginTop: 24 }}>
@@ -1246,13 +1282,13 @@ function BusinessBox({ api, token }) {
       {msg && <p style={{ fontSize: 14, color: '#166534' }}>{msg}</p>}
       {b.status === 'none' && !open && <button type="button" style={ghost} onClick={() => setOpen(true)}>{tNL("Zakelijk account aanvragen")}</button>}
       {open && (
-        <form onSubmit={submit} style={{ maxWidth: 420 }}>
-          <Field name={tNL("Bedrijfsnaam")}><input style={input} required value={f.company_name} onChange={set('company_name')} autoComplete="organization" /></Field>
-          <Field name={tNL("Btw-nummer")}><input style={input} value={f.vat_number} onChange={set('vat_number')} placeholder="NL123456789B01" /></Field>
-          <Field name={tNL("KvK-nummer")}><input style={input} value={f.kvk} onChange={set('kvk')} inputMode="numeric" /></Field>
+        <FormErrors error={err}><form onSubmit={submit} style={{ maxWidth: 420 }}>
+          <Field name={tNL("Bedrijfsnaam")} field="company_name"><input style={input} required value={f.company_name} onChange={set('company_name')} autoComplete="organization" /></Field>
+          <Field name={tNL("Btw-nummer")} field="vat_number"><input style={input} value={f.vat_number} onChange={set('vat_number')} placeholder="NL123456789B01" /></Field>
+          <Field name={tNL("KvK-nummer")} field="kvk"><input style={input} value={f.kvk} onChange={set('kvk')} inputMode="numeric" /></Field>
           <button type="submit" style={btn}>{tNL("Aanvraag versturen")}</button>
           <Err text={err} />
-        </form>
+        </form></FormErrors>
       )}
     </div>
   );
@@ -1265,16 +1301,16 @@ function QuoteRequest({ api, cart, token, account }) {
   if (!open) return <button type="button" style={{ ...ghost, marginTop: 12 }} onClick={() => setOpen(true)}>{tNL("Offerte aanvragen")}</button>;
   const submit = async (e) => {
     e.preventDefault(); setErr(null);
-    try { const d = await api('/quotes', { method: 'POST', token, body: { cart_id: cart.id, email: f.email, message: f.message } }); setDone(d.message); } catch (x) { setErr(x.message); }
+    try { const d = await api('/quotes', { method: 'POST', token, body: { cart_id: cart.id, email: f.email, message: f.message } }); setDone(d.message); } catch (x) { setErr(x); }
   };
   return (
-    <form onSubmit={submit} style={{ marginTop: 12, borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
+    <FormErrors error={err}><form onSubmit={submit} style={{ marginTop: 12, borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
       <div style={{ fontSize: 14, color: SUB, marginBottom: 8 }}>{tNL("Grote bestelling? Vraag een prijs aan voor deze winkelwagen. Je krijgt de offerte per mail.")}</div>
-      {!token && <Field name={tNL("E-mailadres")}><input style={input} type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>}
+      {!token && <Field name={tNL("E-mailadres")} field="email"><input style={input} type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>}
       <Field name={tNL("Toelichting")}><textarea style={{ ...input, minHeight: 70 }} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={2000} /></Field>
       <button type="submit" style={ghost}>{tNL("Offerte aanvragen")}</button>
       <Err text={err} />
-    </form>
+    </form></FormErrors>
   );
 }
 function SubscriptionPlans({ api, info, token, account, root }) {
@@ -1303,7 +1339,7 @@ function SubscriptionPlans({ api, info, token, account, root }) {
         shipping_address: { firstName: f.firstName, lastName: f.lastName, street: f.street, houseNr: f.houseNr, houseNrExt: f.houseNrExt || null, postcode: f.postcode, city: f.city, country: 'NL' },
         accept_terms: f.accept, return_url: `${window.location.origin}${root}/bedankt?abonnement=1` } });
       window.location.assign(d.payment_url);
-    } catch (x) { setErr(x.message); setBusy(false); }
+    } catch (x) { setErr(x); setBusy(false); }
   };
   const g = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 };
   return (
@@ -1322,27 +1358,27 @@ function SubscriptionPlans({ api, info, token, account, root }) {
           </div>); })}
       </div>
       {pick && (
-        <form onSubmit={start} style={{ maxWidth: 560, marginTop: 28 }}>
+        <FormErrors error={err}><form onSubmit={start} style={{ maxWidth: 560, marginTop: 28 }}>
           <h2 style={{ fontSize: 18 }}>{pick.title}</h2>
-          <Field name={tNL("E-mailadres")}><input style={input} type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
+          <Field name={tNL("E-mailadres")} field="customer.email"><input style={input} type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
           <div style={g}>
             <Field name={tNL("Voornaam")}><input style={input} value={f.firstName} onChange={set('firstName')} autoComplete="given-name" /></Field>
-            <Field name={tNL("Achternaam")}><input style={input} required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></Field>
+            <Field name={tNL("Achternaam")} field="shipping_address.lastName"><input style={input} required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></Field>
           </div>
           <div style={g}>
-            <Field name={tNL("Straat")}><input style={input} required value={f.street} onChange={set('street')} autoComplete="address-line1" /></Field>
-            <Field name={tNL("Huisnummer")}><input style={input} value={f.houseNr} onChange={set('houseNr')} inputMode="numeric" /></Field>
+            <Field name={tNL("Straat")} field="shipping_address.street"><input style={input} required value={f.street} onChange={set('street')} autoComplete="address-line1" /></Field>
+            <Field name={tNL("Huisnummer")} field="shipping_address.houseNr"><input style={input} value={f.houseNr} onChange={set('houseNr')} inputMode="numeric" /></Field>
             <Field name={tNL("Toevoeging")}><input style={input} value={f.houseNrExt} onChange={set('houseNrExt')} /></Field>
           </div>
           <div style={g}>
-            <Field name={tNL("Postcode")}><input style={input} required value={f.postcode} onChange={set('postcode')} autoComplete="postal-code" /></Field>
-            <Field name={tNL("Plaats")}><input style={input} required value={f.city} onChange={set('city')} autoComplete="address-level2" /></Field>
+            <Field name={tNL("Postcode")} field="shipping_address.postcode"><input style={input} required value={f.postcode} onChange={set('postcode')} autoComplete="postal-code" /></Field>
+            <Field name={tNL("Plaats")} field="shipping_address.city"><input style={input} required value={f.city} onChange={set('city')} autoComplete="address-level2" /></Field>
           </div>
-          {info?.terms?.termsUrl && <label style={{ display: 'flex', gap: 8, fontSize: 14, marginBottom: 8 }}><input type="checkbox" checked={f.accept} onChange={set('accept')} /><span>{tNL("Ik ga akkoord met de")} <a href={info.terms.termsUrl} target="_blank" rel="noreferrer" style={{ color: INK }}>{tNL("algemene voorwaarden")}</a>.</span></label>}
+          {info?.terms?.termsUrl && <Check field="accept_terms" checked={f.accept} onChange={set('accept')}>{tNL("Ik ga akkoord met de")} <a href={info.terms.termsUrl} target="_blank" rel="noreferrer" style={{ color: INK }}>{tNL("algemene voorwaarden")}</a>.</Check>}
           <p style={{ fontSize: 13, color: SUB }}>{tNL("Na je eerste betaling wordt het abonnement automatisch afgeschreven. Pauzeren of stoppen kan altijd via de link in je mail.")}</p>
           <Err text={err} />
           <button type="submit" style={{ ...btn, opacity: busy ? 0.6 : 1 }} disabled={busy}>{busy ? tNL("Bezig…") : tNL("Abonnement starten")}</button>
-        </form>
+        </form></FormErrors>
       )}
     </div>
   );
@@ -1383,15 +1419,15 @@ function useCompare(slug) {
   return { refs, toggle, clear };
 }
 // Testwinkel: vast onderaan in beeld. checkout-info komt vaak na de eerste weergave binnen; in de flow duwde de strook
-// dan de hele pagina omlaag. De onzichtbare kopie achter de footer houdt evenveel ruimte vrij, zodat de vaste strook
-// niets van de footer afdekt en er bovenin niets verspringt.
+// dan de hele pagina omlaag. De footer krijgt onderaan evenveel ruimte in zijn eigen kleur, zodat de vaste strook niets
+// afdekt en er geen lichte rand onder de footer staat.
 const TEST_STRIP = { background: '#fffbeb', color: '#92400e', fontSize: 13, textAlign: 'center', padding: 6 };
 function TestShopStrip() {
   const text = tNL("Testwinkel: bestellingen worden niet echt betaald of verzonden.");
   return (
     <>
-      <div aria-hidden="true" style={{ ...TEST_STRIP, visibility: 'hidden' }}>{text}</div>
-      <div role="region" aria-label={tNL("Aankondiging")} className="shop-test-notice" style={{ ...TEST_STRIP, position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20 }}>{text}</div>
+      <style>{'.nimbi-shop footer::after{content:"";display:block;flex:1 0 100%;grid-column:1/-1;height:34px}'}</style>
+      <div role="region" aria-label={tNL("Testmodus")} className="shop-test-notice" style={{ ...TEST_STRIP, position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20 }}>{text}</div>
     </>
   );
 }
@@ -1626,9 +1662,9 @@ function OrderLists({ api, token, cart, addLines, go }) {
         </div>
       ))}
       {cartLines.length > 0 ? (
-        <form onSubmit={fromCart} style={{ display: 'flex', gap: 8, marginTop: 10, maxWidth: 480 }}>
-          <input style={input} placeholder={tNL("Naam, bijv. Weekbestelling")} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={tNL("Naam van de lijst")} />
-          <button type="submit" style={ghost}>{tNL("Winkelwagen bewaren")}</button>
+        <form onSubmit={fromCart} style={{ marginTop: 10, maxWidth: 480 }}>
+          <Field name={tNL("Naam van de lijst")} after={<button type="submit" style={ghost}>{tNL("Winkelwagen bewaren")}</button>}>
+            <input style={input} placeholder={tNL("Naam, bijv. Weekbestelling")} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></Field>
         </form>
       ) : <p style={{ fontSize: 14, color: SUB }}>{tNL("Leg artikelen in je winkelwagen om een lijst te maken.")}</p>}
       {msg && <p style={{ fontSize: 14, color: '#166534' }}>{msg}</p>}
@@ -1655,7 +1691,7 @@ function ShopApp({ slug, root }) {
   const th0 = useShopTheme(api, slug);
   const open = th0.ready && !th0.locked;
   const [rawTree, setTree] = useState(null);
-  const [shop, setShop] = useState(null); const [info, setInfo] = useState(null); const [err, setErr] = useState(null);
+  const [shop, setShop] = useState(() => { const s = winkelStart(slug)?.shop || null; if (s) SHOP_NAME = s.name || ''; return s; }); const [info, setInfo] = useState(null); const [err, setErr] = useState(null);
   const [cart, setCart] = useState(null);
   const [token, setTokenState] = useState(() => store.get(`nimbi-shop-token:${slug}`));
   const [account, setAccount] = useState(null);
@@ -1792,10 +1828,10 @@ function ShopApp({ slug, root }) {
   const footerSettings = (
     <>
       {svc.selector}
-      <select aria-label={tNL("Taal")} style={selectStyle} value={(() => { try { return window.localStorage.getItem('nimbi_language') || 'nl'; } catch { return 'nl'; } })()} onChange={(e) => setLanguage(e.target.value)}>
-        {SHOP_LANGUAGES.map((l) => <option key={l.code} value={l.code} title={l.name} lang={l.code}>{l.short}</option>)}</select>
-      {info?.currencies?.length > 0 && !svc.market && <select aria-label={tNL("Valuta")} style={selectStyle} value={CUR.code} onChange={(e) => setCurrency(e.target.value)}>
-        <option value="EUR">EUR</option>{info.currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select>}
+      <ApplySelect label={tNL("Taal")} style={selectStyle} value={shopLang()} onApply={setLanguage}>
+        {SHOP_LANGUAGES.map((l) => <option key={l.code} value={l.code} title={l.name} lang={l.code}>{l.short}</option>)}</ApplySelect>
+      {info?.currencies?.length > 0 && !svc.market && <ApplySelect label={tNL("Valuta")} style={selectStyle} value={CUR.code} onApply={setCurrency}>
+        <option value="EUR">EUR</option>{info.currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</ApplySelect>}
       <button type="button" className="shop-donker-knop" aria-pressed={donker} aria-label={tNL("Donkere modus")} title={donker ? tNL("Lichte modus") : tNL("Donkere modus")} onClick={() => zetShopDonker(!donker)}
         style={{ ...selectStyle, alignSelf: 'stretch', minHeight: 28, width: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -1808,11 +1844,12 @@ function ShopApp({ slug, root }) {
   return frame(
     <>
       <SkipLink />
+      <ConsentBanner api={api} slug={slug} path={path} />{/* vooraan: met Tab meteen te bereiken, staat vast onderaan in beeld */}
       <div role="status" className="shop-sr-only">{routeMsg}</div>
       <EditorBrug actief={!!th.live} path={path} go={go} />
       <EditDeel id="@aankondiging" leeg={tNL("Geen aankondiging. Klik om er een te maken.")}><AnnouncementBar theme={th.theme} root={root} go={go} slug={slug} /></EditDeel>
       <CmsAnnouncement api={api} theme={th.theme} root={root} go={go} slug={slug} />
-      {seasonAnnouncement(info) && <div role="region" aria-label={tNL("Aankondiging")} className="shop-season-announcement" style={{ background: th.theme.announcement?.background || '#111', color: th.theme.announcement?.color || '#fff', fontSize: 14, textAlign: 'center', padding: '8px 16px' }}>{seasonAnnouncement(info)}</div>}
+      {seasonAnnouncement(info) && <div role="region" aria-label={`${tNL("Aankondiging")}: ${seasonAnnouncement(info)}`} className="shop-season-announcement" style={{ background: th.theme.announcement?.background || '#111', color: th.theme.announcement?.color || '#fff', fontSize: 14, textAlign: 'center', padding: '8px 16px' }}>{seasonAnnouncement(info)}</div>}
       <InviteBanner api={api} />
       <EditDeel id="@kop">
       {(
@@ -1900,7 +1937,6 @@ function ShopApp({ slug, root }) {
       {!['/vergelijken', '/afrekenen', '/bedankt'].includes(path) && <CompareBar api={api} compare={compare} go={go} root={root} />}
       <RecentPurchases api={api} cfg={wcfg} go={go} />
       <NewsletterPopup api={api} cfg={wcfg} slug={slug} />
-      <ConsentBanner api={api} slug={slug} path={path} />
       <Assistant api={api} cfg={wcfg} go={go} />
     </>
   );

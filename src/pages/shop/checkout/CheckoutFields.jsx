@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { tNL, tNLt } from '../../../i18n/tNL';
-import { input, Field } from './ui';
+import { input, Field, Check } from './ui';
 
 /** Velden die nu gelden (land van bezorging, cadeauverpakking aan of uit). */
 export function visibleFields(defs, { country = 'NL', giftwrap = false } = {}) {
@@ -29,10 +29,9 @@ export default function CheckoutFields({ defs, values, onChange, country, giftwr
           ? [f.help, f.max_length ? tNLt`${String(v).length} van ${f.max_length} tekens.` : null].filter(Boolean).join(' ') : f.help || null;
         if (f.type === 'checkbox') {
           return (
-            <label key={f.id} style={{ display: 'flex', gap: 8, fontSize: 14, marginBottom: 12 }}>
-              <input type="checkbox" required={f.required} checked={v === true} onChange={(e) => set(f.id, e.target.checked)} />
-              <span>{f.label}{f.help ? <span style={{ display: 'block', fontSize: 12, opacity: 0.75 }}>{f.help}</span> : null}</span>
-            </label>
+            <Check key={f.id} field={`checkout_fields.${f.id}`} required={f.required} checked={v === true} onChange={(e) => set(f.id, e.target.checked)} style={{ marginBottom: 12 }}>
+              {f.label}{f.help ? <span style={{ display: 'block', fontSize: 12, opacity: 0.75 }}>{f.help}</span> : null}
+            </Check>
           );
         }
         let el;
@@ -46,7 +45,7 @@ export default function CheckoutFields({ defs, values, onChange, country, giftwr
           );
         } else if (f.type === 'date') el = <input type="date" style={input} required={f.required} value={v} onChange={(e) => set(f.id, e.target.value)} />;
         else el = <input style={input} required={f.required} maxLength={f.max_length || undefined} value={v} onChange={(e) => set(f.id, e.target.value)} />;
-        return <Field key={f.id} name={name(f)} hint={hint}>{el}</Field>;
+        return <Field key={f.id} name={name(f)} hint={hint} field={`checkout_fields.${f.id}`}>{el}</Field>;
       })}
     </div>
   );

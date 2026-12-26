@@ -37,6 +37,8 @@ const isMarkKey = (k) => /^(keurmerk|ce|ce_markering|certificering)$/i.test(Stri
 // Kledingmaat, lengte of leeftijdsmaat: dan heet de keuze Maat, anders Uitvoering ("Klein, 7 bogen", "Naturel").
 const SIZE_LIKE = /^(\d{2,3}(\/\d{2,3})?|x{0,3}[sml]|x{1,3}l|one size|\d+([.,]\d+)?\s*(cm|mm|m)|\d+\s*(tot|-)\s*\d+\s*(maanden|jaar))$/i;
 export const variantLabel = (variants) => (variants.some((v) => v.size) && variants.every((v) => !v.size || SIZE_LIKE.test(String(v.size).trim())) ? tNL("Maat") : tNL("Uitvoering"));
+/** Zelfde naam, uit een lijst maten (melding en filter). */
+export const keuzeNaam = (maten) => variantLabel((maten || []).map((size) => ({ size })));
 
 /** Leeftijdsliniaal: 0 tot 12 jaar in stappen, de stappen van dit product gekleurd. */
 export function AgeRuler({ value, warning = null }) {

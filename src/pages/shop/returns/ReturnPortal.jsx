@@ -11,6 +11,7 @@ import { tNL, tNLt } from '../../../i18n/tNL';
 import { shopLocale } from '../front/shopTexts'; // datums in de taal van de bezoeker
 import { appConfirm } from '../../../components/ui/appDialog';
 import { shopSlug } from '../checkout/ui';
+import { Err, Field, FormErrors, useFieldError } from '../formFields';
 import { merchantHidden } from '../merchantVisibility';
 import { returnPolicyLines } from '../levering';
 
@@ -32,12 +33,10 @@ const session = {
   set: (k, v) => { try { if (v == null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); } catch { /* geen opslag */ } },
 };
 
-function Err({ text }) { return text ? <div role="alert" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', padding: '10px 12px', margin: '12px 0', fontSize: 14 }}>{text}</div> : null; }
 function Note({ children, tone = 'info' }) {
   const c = tone === 'ok' ? { background: '#f0fdf4', color: OK, border: '1px solid #bbf7d0' } : tone === 'warn' ? { background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' } : { background: BG, color: INK, border: `1px solid ${LINE}` };
   return <div role="status" style={{ ...c, padding: '10px 12px', margin: '10px 0', fontSize: 14, lineHeight: 1.5 }}>{children}</div>;
 }
-function Field({ name, children }) { return <label style={{ display: 'block', marginBottom: 12 }}><span style={label}>{name}</span>{children}</label>; }
 
 const STATUS = {
   requested: () => tNL("Wacht op goedkeuring van de winkel"),
@@ -102,11 +101,11 @@ function ShippedForm({ onSend, busy }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         <Field name={tNL("Vervoerder")}>
           <input style={input} list="nimbi-return-carriers" value={f.carrier} onChange={set('carrier')} maxLength={40} required />
-          <datalist id="nimbi-return-carriers">{['PostNL', 'DHL', 'DPD', 'UPS', 'GLS', 'bpost'].map((c) => <option key={c} value={c} />)}</datalist>
         </Field>
         <Field name={tNL("Track & trace-code")}><input style={input} value={f.tracking_code} onChange={set('tracking_code')} maxLength={60} required /></Field>
       </div>
-      <Field name={tNL("Track & trace-link (optioneel)")}><input style={input} type="url" inputMode="url" placeholder="https://" value={f.tracking_url} onChange={set('tracking_url')} maxLength={300} /></Field>
+      <Field name={tNL("Track & trace-link (optioneel)")} field="tracking_url"><input style={input} type="url" inputMode="url" placeholder="https://" value={f.tracking_url} onChange={set('tracking_url')} maxLength={300} /></Field>
+      <datalist id="nimbi-return-carriers">{['PostNL', 'DHL', 'DPD', 'UPS', 'GLS', 'bpost'].map((c) => <option key={c} value={c} />)}</datalist>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="submit" style={{ ...btn, opacity: busy ? 0.6 : 1 }} disabled={busy}>{busy ? tNL("Bezig…") : tNL("Verzending melden")}</button>
         <button type="button" style={ghost} onClick={() => setOpen(false)}>{tNL("Annuleren")}</button>
@@ -180,10 +179,10 @@ function LookupForm({ initial, loggedIn, onFind, busy }) {
       <h2 style={{ fontSize: 18 }}>{tNL("Bestelling opzoeken")}</h2>
       <p style={{ fontSize: 14, color: SUB, lineHeight: 1.5 }}>{tNL("Vul je bestelnummer in en de postcode en het huisnummer van het bezorg- of factuuradres. Je bestelnummer staat in de bevestigingsmail.")}</p>
       {loggedIn && <p style={{ fontSize: 14, color: SUB }}>{tNL("Je bent ingelogd: voor je eigen bestellingen is het bestelnummer genoeg.")}</p>}
-      <Field name={tNL("Bestelnummer")}><input style={input} value={f.order_number} onChange={set('order_number')} inputMode="numeric" autoComplete="off" required /></Field>
+      <Field name={tNL("Bestelnummer")} field="order_number"><input style={input} value={f.order_number} onChange={set('order_number')} inputMode="numeric" autoComplete="off" required /></Field>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <Field name={tNL("Postcode")}><input style={input} value={f.postcode} onChange={set('postcode')} autoComplete="postal-code" required={!loggedIn} placeholder="1234 AB" /></Field>
-        <Field name={tNL("Huisnummer")}><input style={input} value={f.house_number} onChange={set('house_number')} required={!loggedIn} /></Field>
+        <Field name={tNL("Postcode")} field="postcode"><input style={input} value={f.postcode} onChange={set('postcode')} autoComplete="postal-code" required={!loggedIn} placeholder="1234 AB" /></Field>
+        <Field name={tNL("Huisnummer")} field="house_number"><input style={input} value={f.house_number} onChange={set('house_number')} required={!loggedIn} /></Field>
       </div>
       <button type="submit" style={{ ...btn, opacity: busy ? 0.6 : 1 }} disabled={busy}>{busy ? tNL("Bezig…") : short ? tNL("Bestelling openen") : tNL("Opzoeken")}</button>
     </form>
@@ -216,13 +215,13 @@ function ItemRow({ it, disabled, line, reasons, onChange }) {
       </div>
       {qty > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 10, paddingLeft: 76 }}>
-          <Field name={tNL("Reden")}>
+          <Field name={tNL("Reden")} field={`reason.${it.item_id}`}>
             <select style={input} value={line?.reason || ''} onChange={(e) => onChange({ reason: e.target.value })} required>
               <option value="">{tNL("Kies een reden")}</option>
               {reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
           </Field>
-          <Field name={reason?.comment_required ? tNL("Toelichting (verplicht)") : tNL("Toelichting (optioneel)")}>
+          <Field name={reason?.comment_required ? tNL("Toelichting (verplicht)") : tNL("Toelichting (optioneel)")} field={`comment.${it.item_id}`}>
             <input style={input} value={line?.comment || ''} onChange={(e) => onChange({ comment: e.target.value })} maxLength={1000} required={!!reason?.comment_required} />
           </Field>
         </div>
@@ -232,12 +231,14 @@ function ItemRow({ it, disabled, line, reasons, onChange }) {
 }
 
 function MethodChoice({ g, value, onChange, goContact }) {
+  const errId = `nimbi-return-method-${mkey(g)}-err`;
+  const err = useFieldError(`methods.${mkey(g)}`, `nimbi-return-method-${mkey(g)}`);
   if (g.no_address || !g.methods.length) {
     return <Note tone="warn">{tNL("Deze winkel heeft nog geen retouradres. Neem contact op met de klantenservice.")} {goContact}</Note>;
   }
   const name = `nimbi-return-method-${mkey(g)}`;
   return (
-    <fieldset style={{ border: `1px solid ${LINE}`, padding: 12, margin: '12px 0 0' }}>
+    <fieldset id={name} tabIndex={-1} aria-describedby={err ? errId : undefined} style={{ border: `1px solid ${err ? '#991b1b' : LINE}`, padding: 12, margin: '12px 0 0' }}>
       <legend style={{ fontSize: 14, fontWeight: 600, padding: '0 4px' }}>{tNL("Hoe stuur je het terug?")}</legend>
       {g.methods.map((m) => (
         <label key={m.method} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', cursor: 'pointer', fontSize: 14 }}>
@@ -255,6 +256,7 @@ function MethodChoice({ g, value, onChange, goContact }) {
           </span>
         </label>
       ))}
+      {err && <div id={errId} style={{ fontSize: 13, color: '#991b1b' }}>{err}</div>}
     </fieldset>
   );
 }
@@ -282,7 +284,7 @@ export default function ReturnPortal({ api, token, account, root, query, go, inf
   const reset = useCallback((text = null) => { keep(null); setView(null); setSel({}); setMethods({}); setStep('choose'); setDone(null); setErr(text); }, [keep]);
   const fail = useCallback((e) => {
     if (e.code === 'session_expired' || e.status === 401) { reset(e.message || tNL("Je sessie is verlopen. Zoek je bestelling opnieuw op.")); return; }
-    setErr(e.message);
+    setErr(e);
   }, [reset]);
   const show = useCallback((v) => { setView(v); setErr(null); }, []);
 
@@ -335,7 +337,7 @@ export default function ReturnPortal({ api, token, account, root, query, go, inf
       const short = token && !f.postcode.trim() && !f.house_number.trim();
       const d = await api('/returns/lookup', { method: 'POST', ...(short ? { token } : {}), body: short ? { order_number: f.order_number.trim() } : { order_number: f.order_number.trim(), postcode: f.postcode, house_number: f.house_number } });
       const { token: t, ...v } = d; keep(t); show(v); setSel({}); setMethods({}); setStep('choose'); setDone(null);
-    } catch (e) { setErr(e.message); } finally { setBusy(null); }
+    } catch (e) { setErr(e); } finally { setBusy(null); }
   };
 
   const fileUrl = useCallback((number, kind) => `${base}/returns/${encodeURIComponent(number)}/${kind}?token=${encodeURIComponent(ptoken || '')}&inline=1`, [base, ptoken]);
@@ -369,15 +371,15 @@ export default function ReturnPortal({ api, token, account, root, query, go, inf
   const shops = groups.filter((g) => g.items.length > 0).length;
 
   const problems = () => {
-    if (!chosen.length) return tNL("Kies wat je terugstuurt.");
+    if (!chosen.length) return { text: tNL("Kies wat je terugstuurt.") };
     for (const { g, lines } of chosen) {
       for (const l of lines) {
         const r = view.reasons.find((x) => x.code === l.reason);
-        if (!r) return tNLt`Kies een reden voor ${l.it.title}.`;
-        if (r.comment_required && !String(l.comment || '').trim()) return tNLt`Licht de reden toe voor ${l.it.title}.`;
+        if (!r) return { field: `reason.${l.it.item_id}`, text: tNLt`Kies een reden voor ${l.it.title}.` };
+        if (r.comment_required && !String(l.comment || '').trim()) return { field: `comment.${l.it.item_id}`, text: tNLt`Licht de reden toe voor ${l.it.title}.` };
       }
-      if (g.no_address || !g.methods.length) return tNLt`${gName(g) || tNL("Deze winkel")} heeft nog geen retouradres. Neem contact op met de klantenservice.`;
-      if (!methodFor(g)) return gName(g) ? tNLt`Kies hoe je de artikelen van ${gName(g)} terugstuurt.` : tNL("Kies hoe je de artikelen terugstuurt.");
+      if (g.no_address || !g.methods.length) return { text: tNLt`${gName(g) || tNL("Deze winkel")} heeft nog geen retouradres. Neem contact op met de klantenservice.` };
+      if (!methodFor(g)) return { field: `methods.${mkey(g)}`, text: gName(g) ? tNLt`Kies hoe je de artikelen van ${gName(g)} terugstuurt.` : tNL("Kies hoe je de artikelen terugstuurt.") };
     }
     return null;
   };
@@ -402,7 +404,7 @@ export default function ReturnPortal({ api, token, account, root, query, go, inf
   if (loading && !view) return <div style={{ color: SUB }} role="status">{tNL("Laden…")}</div>;
 
   return (
-    <div style={{ maxWidth: 780 }} ref={topRef}>
+    <FormErrors error={err}><div style={{ maxWidth: 780 }} ref={topRef}>
       <h1 style={{ fontSize: 24, marginTop: 0 }}>{tNL("Retourneren")}</h1>
       {!view && (
         <>
@@ -525,6 +527,6 @@ export default function ReturnPortal({ api, token, account, root, query, go, inf
           </section>
         </>
       )}
-    </div>
+    </div></FormErrors>
   );
 }

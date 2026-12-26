@@ -126,7 +126,7 @@ export function LoyaltyAccount({ api, token }) {
       {st.pending?.length > 0 && <p style={{ fontSize: 14, margin: '0 0 8px' }}>{tNL("Nog te ontvangen")}: {st.pending.map((p) => tNLt`${p.points} punten voor bestelling ${p.order}`).join(', ')}</p>}
       {st.expiring?.length > 0 && <p style={{ fontSize: 14, color: '#92400e', margin: '0 0 8px' }}>{st.expiring.map((x) => tNLt`${x.points} punten vervallen op ${new Date(x.expires_at).toLocaleDateString(shopLocale())}`).join(', ')}</p>}
       {st.referral && (
-        <div style={{ background: '#fafafa', border: `1px solid ${LINE}`, padding: 12, margin: '8px 0 12px' }}>
+        <div style={{ background: 'var(--shop-surface, #fafafa)', border: `1px solid ${LINE}`, padding: 12, margin: '8px 0 12px' }}>
           <div style={{ fontWeight: 600, marginBottom: 4 }}>{tNL("Nodig een vriend uit")}</div>
           <div style={{ fontSize: 14, color: SUB, marginBottom: 8 }}>{tNL("Deel je persoonlijke link. Na de eerste bestelling van je vriend krijgen jullie allebei een beloning.")}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

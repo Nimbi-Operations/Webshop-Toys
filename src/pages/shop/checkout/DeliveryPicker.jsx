@@ -31,7 +31,7 @@ function Slots({ slots, value, onPick }) {
           const on = value?.date === s.date && value?.window_id === s.window_id;
           return (
             <button key={s.window_id} type="button" role="radio" aria-checked={on} disabled={s.full} onClick={() => onPick({ date: s.date, window_id: s.window_id })}
-              style={{ border: `1px solid ${on ? INK : LINE}`, background: on ? INK : '#fff', color: on ? '#fff' : INK, padding: '6px 10px', fontSize: 14, cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.45 : 1 }}>
+              style={{ border: `1px solid ${on ? INK : LINE}`, background: on ? INK : 'var(--shop-bg, #fff)', color: on ? 'var(--shop-bg, #fff)' : INK, padding: '6px 10px', fontSize: 14, cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.45 : 1 }}>
               {s.from}–{s.to}{s.full ? ` · ${tNL("vol")}` : s.remaining <= 2 ? ` · ${tNLt`nog ${s.remaining}`}` : ''}
             </button>
           );
@@ -72,7 +72,7 @@ export default function DeliveryPicker({ api, token, cartId, address, value, onC
   }, [opts]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!opts || (!opts.local && !opts.pickup)) return err ? <p style={{ fontSize: 13, color: SUB }}>{err}</p> : null;
   const m = value?.method || 'ship';
-  const row = (on) => ({ display: 'block', border: `1px solid ${on ? INK : LINE}`, background: on ? BG : '#fff', padding: '10px 12px', marginBottom: 8, cursor: 'pointer' });
+  const row = (on) => ({ display: 'block', border: `1px solid ${on ? INK : LINE}`, background: on ? BG : 'var(--shop-bg, #fff)', padding: '10px 12px', marginBottom: 8, cursor: 'pointer' });
   return (
     <fieldset style={{ border: 0, padding: 0, margin: '8px 0 16px' }}>
       <legend style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>{tNL("Bezorgen of afhalen")}</legend>

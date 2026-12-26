@@ -37,7 +37,7 @@ export function Field({ id, name, hint = null, error = null, children }) {
       <label htmlFor={id} style={labelStyle}>{name}</label>
       {React.cloneElement(child, { id, 'aria-describedby': describedBy, 'aria-invalid': error ? 'true' : undefined })}
       {hint && <div id={hintId} style={{ fontSize: 12, color: SUB, marginTop: 4 }}>{hint}</div>}
-      {error && <div id={errId} style={{ fontSize: 13, color: '#991b1b', marginTop: 4 }}>{error}</div>}
+      {error && <div id={errId} role="alert" style={{ fontSize: 13, color: '#991b1b', marginTop: 4 }}>{error}</div>}
     </div>
   );
 }

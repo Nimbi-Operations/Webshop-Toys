@@ -9,7 +9,8 @@ import { tNL, tNLt } from '../../../i18n/tNL';
 import { ProIcon } from './ProIcons';
 import { usePlusConfig, shopSlug } from '../checkout/ui';
 import { readCartGift, saveCartGift } from './cartGift';
-import { productImg, ShopLook } from './proKit';
+import { ShopLook } from './proKit';
+import { useRegelFotos } from './regelFoto';
 import { announcementActive } from './themeKit';
 import { sized } from './speelgoedKit';
 
@@ -24,23 +25,6 @@ export function openMandje(extra = {}) {
   const e = new CustomEvent(EVENT, { detail: { ...extra, handled: false } });
   window.dispatchEvent(e);
   return e.detail.handled === true;
-}
-
-// Foto's bij de regels: de winkelwagen geeft geen beeld mee, dus één keer per product ophalen en onthouden.
-const photos = new Map();
-function useLinePhotos(api, refs, enabled) {
-  const [, setTick] = useState(0);
-  const key = refs.join('|');
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let alive = true;
-    const missing = refs.filter((r) => !photos.has(r)).slice(0, 8);
-    missing.forEach((r) => photos.set(r, null));
-    Promise.all(missing.map((r) => api(`/products/${encodeURIComponent(r)}`).then((d) => photos.set(r, productImg(d.images?.[0]) || null)).catch(() => {})))
-      .then(() => { if (alive && missing.length) setTick((t) => t + 1); });
-    return () => { alive = false; };
-  }, [api, key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (ref) => photos.get(ref) || null;
 }
 
 const asLine = (l) => ({ ref: l.ref, sku_ref: l.sku_ref, quantity: l.quantity, ...(l.properties ? { properties: l.properties } : {}), ...(l.service ? { service: l.service } : {}) });
@@ -96,7 +80,7 @@ export function SpeelgoedCart({ api, cart, update, go, root = '', path = '/' }) 
     if (countAtAdd.current != null && countNow.current > countAtAdd.current) { countAtAdd.current = null; setAdding(false); }
   }, [cart?.item_count]);
   const lines = (cart?.quote?.parts || []).flatMap((p) => p.lines).filter((l) => !l.free_gift && !l.extra);
-  const photo = useLinePhotos(api, [...new Set(lines.map((l) => l.ref))], open);
+  const photo = useRegelFotos(api, lines, open);
   const count = cart?.item_count || 0;
   if (hidden) return null;
   const setLines = (fn) => { setErr(null); update({ lines: fn(lines.map(asLine)) }).catch((e) => setErr(e.message)); };
@@ -129,7 +113,7 @@ export function SpeelgoedCart({ api, cart, update, go, root = '', path = '/' }) 
               <ul className="shop-sg-lade-regels">
                 {lines.map((l, i) => (
                   <li key={`${l.sku_ref}-${i}`}>
-                    <span className="shop-sg-lade-foto">{photo(l.ref) && <img {...sized(photo(l.ref), '64px', 320, 160)} alt="" width="64" height="64" />}</span>
+                    <span className="shop-sg-lade-foto">{photo(l) && <img {...sized(photo(l), '64px', 320, 160)} alt="" width="64" height="64" />}</span>
                     <div className="shop-sg-lade-tekst">
                       <b>{l.title}</b>
                       {(l.size || l.color) && <small>{[l.size, l.color].filter(Boolean).join(', ')}</small>}

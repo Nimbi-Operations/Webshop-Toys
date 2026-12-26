@@ -144,12 +144,6 @@ export function splitDuration(seconds) {
   const t = Math.max(0, Math.floor(Number(seconds) || 0));
   return { d: Math.floor(t / 86400), h: Math.floor((t % 86400) / 3600), m: Math.floor((t % 3600) / 60), s: t % 60 };
 }
-/** Korte weergave van de aftelklok: "2d 03:12:45" of "03:12:45". */
-export function shortDuration(seconds) {
-  const { d, h, m, s } = splitDuration(seconds);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d ? `${d}d ` : ''}${p(h)}:${p(m)}:${p(s)}`;
-}
 
 export function announcementActive(an, now = Date.now()) {
   if (!an?.enabled || !an.text) return false;
@@ -176,6 +170,8 @@ export function themeCss(theme, scope = '.nimbi-shop') {
     // Vast aantal productkolommen (warenhuis: 5); tablet 3, telefoon 2. Zonder: ProductGrid vult zelf (auto-fill).
     + `${cols ? `--shop-grid:repeat(${cols},minmax(0,1fr));--shop-cols:${cols};` : '--shop-cols:5;'}}`
     + (cols ? `@media (max-width:1000px){${scope}{--shop-grid:repeat(${Math.min(cols, 3)},minmax(0,1fr));--shop-cols:3}}@media (max-width:640px){${scope}{--shop-grid:repeat(2,minmax(0,1fr));--shop-cols:2}}` : '')
+    // Browsers geven knoppen en velden een eigen letter (Arial); hier die van de winkel. Vóór de stijlen: die mogen afwijken.
+    + `${scope} :is(button,input,select,textarea){font-family:inherit}${scope} ::placeholder{color:var(--shop-muted);opacity:1}`
     + `${scope} h1,${scope} h2,${scope} h3{font-family:var(--shop-font-heading);}`
     // Sectiekoppen (homepage, footer): in hoofdletters met wat letterafstand als het thema dat zegt.
     + `${scope} .shop-title{font-family:var(--shop-font-heading);font-weight:700;${t.typography.heading_uppercase ? 'text-transform:uppercase;letter-spacing:.06em;' : ''}}`
@@ -183,8 +179,9 @@ export function themeCss(theme, scope = '.nimbi-shop') {
     + proCss(scope) + (usesPro(t.layout) ? proRefineCss(scope) : '')
     + ['speelgoed'].map((k) => stijlCss(k, scope, t.layout)).join('')
     + `${scope} a:focus-visible,${scope} button:focus-visible,${scope} input:focus-visible,${scope} select:focus-visible{outline:2px solid var(--shop-accent);outline-offset:2px;}`
+    + `@media (pointer:coarse){${scope} .shop-donker-knop{min-width:44px;min-height:44px}}`
     + `${scope} .shop-btn{background:${t.buttons.style === 'outline' ? 'transparent' : 'var(--shop-primary)'};color:${t.buttons.style === 'outline' ? 'var(--shop-primary)' : 'var(--shop-button-text)'};`
-    + `border:1px solid var(--shop-primary);border-radius:var(--shop-radius);padding:11px 20px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;`
+    + `border:1px solid var(--shop-primary);border-radius:var(--shop-radius);padding:11px 20px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;`
     + `${t.buttons.uppercase ? 'text-transform:uppercase;letter-spacing:.04em;' : ''}}`
     // Het menu opent en sluit via ShopHeader (data-open): nooit ook via :hover/:focus-within, anders staan er twee panelen open.
     + `${scope} .shop-mega{display:none}${scope} .shop-mega[data-open="1"]{display:block}`
@@ -197,7 +194,35 @@ export function themeCss(theme, scope = '.nimbi-shop') {
     + `${scope} .shop-cms-inline{display:inline}${scope} .shop-cms-inline p{display:inline;margin:0}${scope} .shop-cms-inline a{color:inherit;text-decoration:underline}`
     + `${scope} .shop-cms-tight>:first-child{margin-top:0}${scope} .shop-cms-tight>:last-child{margin-bottom:0}`
     + `${scope} .shop-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}`
+    + winkelwagenCss(scope) + lijstbalkCss(scope)
     + `@media (prefers-reduced-motion:reduce){${scope} *{scroll-behavior:auto!important;transition:none!important}}`;
+}
+
+/** Regels in de winkelwagen: foto, naam, aantal en prijs; op een telefoon aantal en prijs onder de naam. */
+function winkelwagenCss(s) {
+  return `${s} .shop-mandregel{display:grid;grid-template-columns:72px minmax(0,1fr) auto 92px 44px;gap:4px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--shop-border)}`
+    + `${s} .shop-mandfoto{display:block;width:72px;height:72px;background:var(--shop-surface);border-radius:min(var(--shop-radius),10px);overflow:hidden}`
+    + `${s} .shop-mandfoto img{display:block;width:100%;height:100%;object-fit:contain}`
+    + `${s} .shop-mandfoto--klein{flex:none;width:48px;height:48px}`
+    + `${s} .shop-mandnaam{color:inherit;text-decoration:none;overflow-wrap:break-word}${s} .shop-mandnaam:hover{text-decoration:underline;text-underline-offset:3px}`
+    + `${s} .shop-mandprijs{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}`
+    + `${s} .shop-mandweg{width:44px;height:44px;padding:0;background:none;border:0;color:var(--shop-muted);font-size:20px;line-height:1;cursor:pointer}${s} .shop-mandweg:hover{color:var(--shop-text)}`
+    + `@media (max-width:640px){${s} .shop-mandregel{grid-template-columns:72px minmax(0,1fr) 44px;grid-template-areas:"foto naam weg" "foto aantal prijs";gap:10px 12px}`
+      + `${s} .shop-mandregel>.shop-mandfoto{grid-area:foto;align-self:start}${s} .shop-mandregel>.shop-mandtekst{grid-area:naam}${s} .shop-mandregel>.shop-mandweg{grid-area:weg;align-self:start;margin-top:-10px}`
+      + `${s} .shop-mandregel>.shop-mandaantal{grid-area:aantal;justify-self:start}${s} .shop-mandregel>.shop-mandprijs{grid-area:prijs;justify-self:end}}`
+    // Weinig op de pagina (lege winkelwagen, niets gevonden): geen heel scherm leegte boven de footer.
+    + `${s} main:has(.shop-leeg){min-height:45vh!important}`;
+}
+
+/** Overzicht op een telefoon: Filters en sorteren op een regel, de sorteerknoppen schuiven; aantal en uitleg eronder. */
+function lijstbalkCss(s) {
+  return `@media (max-width:800px){${s} main:has(.shop-lijst-balk){padding-top:8px!important}}${s} .shop-lijst-balk{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 0 6px}`
+    + `${s} .shop-lijst-balk>.shop-filter-knop{flex:none;min-height:44px;padding:0 16px!important;font-weight:600}${s} .shop-lijst-balk>select{flex:1 1 0;min-width:0!important;min-height:44px}`
+    + `${s} .shop-lijst-balk>.shop-pro-sortbar{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;position:static;margin:0;padding:0;border:0;background:none}`
+    + `${s} .shop-lijst-balk>.shop-pro-sortbar::-webkit-scrollbar{display:none}${s} .shop-lijst-balk>.shop-pro-sortbar>*{flex:none}`
+    + `${s} .shop-lijst-balk .shop-pro-sortlabel,${s} .shop-lijst-balk .shop-pro-total{display:none}`
+    + `${s} .shop-lijst-regel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 12px;font-size:13px;color:var(--shop-muted)}`
+    + `@media (max-width:800px){${s} .shop-filter-dicht{display:none}}`;
 }
 
 /**
@@ -234,10 +259,35 @@ function storeCss(scope) {
     + `${s} .shop-icon-badge{position:absolute;top:-6px;right:2px;background:var(--shop-accent);color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px}`
     + `@media (max-width:800px){${s} .shop-icon-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}`
     + `${s} .shop-store-search{flex:1 1 320px;min-width:0;max-width:680px}`
-    + `@media (max-width:800px){${s} .shop-store-search{order:5;flex-basis:100%;max-width:none}}`;
+    + `@media (max-width:800px){${s} .shop-store-search{order:5;flex-basis:100%;max-width:none}`
+    // Logo krijgt de ruimte die overblijft: de rij breekt niet af als het logo later binnenkomt.
+    + `${s} .shop-store-brand{flex:1 1 0;min-width:0;overflow:hidden}${s} .shop-store-brand img{max-width:100%;object-fit:contain;object-position:left center}${s} .shop-store-bar{gap:10px!important}${s} .shop-store-icons>*{gap:2px!important}}`
+    + `@media (max-width:360px){${s} .shop-store-icons .shop-icon-link{min-width:40px}}`;
 }
 
 // ── Toegang ─────────────────────────────────────────────────────────────────
+/**
+ * Winkelgegevens en thema die de server in de pagina zet (<script type="application/json" id="winkel-start">, backend
+ * storefront/seo.js): { slug, shop, theme } of null. Niet met een voorbeeld- of toegangssleutel: dan telt alleen /theme.
+ */
+export function winkelStart(slug) {
+  try {
+    if (ses.get(accessKey(slug)) || ses.get(previewKey(slug)) || new URLSearchParams(window.location.search).get('preview')) return null;
+    const d = JSON.parse(document.getElementById('winkel-start')?.textContent || 'null');
+    return d && d.slug === slug && isObj(d.shop) && isObj(d.theme) ? d : null;
+  } catch { return null; }
+}
+/** Staat in de pagina dat de winkel dit niet gebruikt ('markten' of 'tests')? */
+export const startZonder = (slug, wat) => { const z = winkelStart(slug)?.zonder; return Array.isArray(z) && z.includes(wat); };
+/** De productlijst die met de pagina meekwam, alleen bij precies hetzelfde adres; anders null. */
+export function winkelLijst(slug, adres) {
+  try {
+    const l = window.nimbiWinkelLijst;
+    const vol = (u) => new URL(u, window.location.href).href;
+    return l && vol(l.url) === vol(adres) && winkelStart(slug) ? l.data : null;
+  } catch { return null; }
+}
+
 // Toegangssleutel (na het wachtwoord) en voorbeeldsleutel: alleen in sessionStorage (verdwijnt met het tabblad), nooit localStorage.
 const ses = { get: (k) => { try { return window.sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); } catch { /* geen opslag */ } } };
 export const accessKey = (slug) => `nimbi-shop-access:${slug}`;

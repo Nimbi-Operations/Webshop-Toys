@@ -8,9 +8,12 @@
 
 import React from 'react';
 import { tNL } from '../../../i18n/tNL';
-import Withdrawal from './Withdrawal';
-import NoticeForm from './NoticeForm';
-import { RankingInfo, AccessibilityStatement } from './InfoPages';
+import { luiePagina } from '../front/luiePagina';
+
+const Withdrawal = luiePagina(() => import('./Withdrawal'));
+const NoticeForm = luiePagina(() => import('./NoticeForm'));
+const RankingInfo = luiePagina(() => import('./InfoPages').then((m) => ({ default: m.RankingInfo })));
+const AccessibilityStatement = luiePagina(() => import('./InfoPages').then((m) => ({ default: m.AccessibilityStatement })));
 
 export const LEGAL_PATHS = ['/herroepen', '/melden', '/sortering', '/toegankelijkheid'];
 export const MAIN_ID = 'shop-main';

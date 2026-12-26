@@ -10,7 +10,7 @@ import { gql, keuzehulpOrigin } from './catalogusKit';
 const INK = 'var(--shop-text, #111)'; const SUB = 'var(--shop-muted, #6b7280)'; const LINE = 'var(--shop-border, #e5e7eb)'; const BG = 'var(--shop-surface, #fafafa)';
 const btn = { background: 'var(--shop-primary, #111)', color: 'var(--shop-button-text, #fff)', border: 0, borderRadius: 'var(--shop-radius, 0)', padding: '11px 18px', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
 const ghostBtn = { background: 'none', border: `1px solid ${LINE}`, color: INK, borderRadius: 'var(--shop-radius, 0)', padding: '8px 14px', fontSize: 14, cursor: 'pointer' };
-const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '10px 12px', fontSize: 15, background: 'var(--shop-bg, #fff)', color: INK };
+const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '10px 12px', fontSize: 16, background: 'var(--shop-bg, #fff)', color: INK };
 const h1 = { fontSize: 28, margin: '0 0 12px', fontFamily: 'var(--shop-font-heading)' };
 const errBox = { background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', padding: '10px 12px', margin: '12px 0', fontSize: 14 };
 
@@ -119,26 +119,26 @@ export function BrandSalePage({ api, go, root, segment, category = null, Product
     }).catch(() => { if (alive) setData(null); });
     return () => { alive = false; };
   }, [api, segment, category, offset]);
-  if (data === undefined && !items.length) return <div style={{ color: SUB }}>{tNL("Laden…")}</div>;
+  if (data === undefined && !items.length) return <div style={{ color: SUB, minHeight: '100vh' }}>{tNL("Laden…")}</div>;
   if (!data) return <NotFound root={root} go={go} />;
   return (
     <div>
-      <nav aria-label={tNL("Kruimelpad")} style={{ fontSize: 13, color: SUB, marginBottom: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <PathLink to="/merken" root={root} go={go} style={{ color: SUB }}>{tNL("Merken")}</PathLink><span aria-hidden="true">/</span>
-        <PathLink to={data.brandUrl} root={root} go={go} style={{ color: SUB }}>{data.brand}</PathLink><span aria-hidden="true">/</span>
-        {data.category ? <><PathLink to={data.saleUrl} root={root} go={go} style={{ color: SUB }}>{tNL("Sale")}</PathLink><span aria-hidden="true">/</span><span>{data.category.label}</span></> : <span>{tNL("Sale")}</span>}
+      <nav aria-label={tNL("Kruimelpad")} style={{ fontSize: 13, color: SUB, marginBottom: 10, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <PathLink className="shop-tap" to="/merken" root={root} go={go} style={{ color: SUB }}>{tNL("Merken")}</PathLink><span aria-hidden="true">/</span>
+        <PathLink className="shop-tap" to={data.brandUrl} root={root} go={go} style={{ color: SUB }}>{data.brand}</PathLink><span aria-hidden="true">/</span>
+        {data.category ? <><PathLink className="shop-tap" to={data.saleUrl} root={root} go={go} style={{ color: SUB }}>{tNL("Sale")}</PathLink><span aria-hidden="true">/</span><span>{data.category.label}</span></> : <span>{tNL("Sale")}</span>}
       </nav>
       <h1 style={h1}>{data.h1}</h1>
       {data.intro && <p style={{ color: SUB, maxWidth: 760, margin: '0 0 16px' }}>{data.intro}</p>}
       {data.categories.length > 0 && (
         <nav aria-label={tNL("Sale per categorie")} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
-          {data.categories.map((c) => <PathLink key={c.url} to={c.url} root={root} go={go} style={{ border: `1px solid ${LINE}`, padding: '6px 12px', fontSize: 14, textDecoration: 'none' }}>{c.label} <span style={{ color: SUB }}>{c.count}</span></PathLink>)}
+          {data.categories.map((c) => <PathLink key={c.url} className="shop-tap" to={c.url} root={root} go={go} style={{ border: `1px solid ${LINE}`, padding: '6px 12px', fontSize: 14, textDecoration: 'none' }}>{c.label} <span style={{ color: SUB }}>{c.count}</span></PathLink>)}
         </nav>
       )}
       {!items.length && <p style={{ color: SUB }}>{tNL("Er zijn op dit moment geen artikelen van dit merk in de aanbieding.")}</p>}
       {items.length > 0 && <ProductGrid items={items} go={go} />}
       {items.length < data.totalCount && (
-        <div style={{ textAlign: 'center', marginTop: 24 }}><button type="button" style={ghostBtn} onClick={() => setOffset(items.length)}>{tNL("Meer laden")}</button></div>
+        <div style={{ textAlign: 'center', marginTop: 24 }}><button type="button" style={{ ...ghostBtn, minHeight: 44 }} onClick={() => setOffset(items.length)}>{tNL("Meer laden")}</button></div>
       )}
       <p style={{ marginTop: 28 }}><PathLink to={data.brandUrl} root={root} go={go}>{tNLt`Alles van ${data.brand}`}</PathLink></p>
     </div>

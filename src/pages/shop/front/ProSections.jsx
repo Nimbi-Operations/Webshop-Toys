@@ -5,6 +5,7 @@
 // beelden alleen https of /api/files (safeImg). Opmaak: front/proCss.js.
 
 import React, { useContext, useEffect, useId, useRef, useState } from 'react';
+import { useAangeraakt } from './aangeraakt';
 import { tNL, tNLt } from '../../../i18n/tNL';
 import { ThemeLink } from './ShopChrome';
 import { EditDeel } from './EditorBrug';
@@ -63,18 +64,19 @@ export function Spotlight({ api, s, root, go }) {
   const touch = useRef(null);
   const canPlay = s.autoplay !== false && n > 1 && !reduced;
   const auto = canPlay && !hold && !hidden && !paused;
+  const aangeraakt = useAangeraakt();
   useEffect(() => {
-    if (!auto) return undefined;
+    if (!auto || !aangeraakt) return undefined;
     const t = setInterval(() => { setMoved(true); setIdx((i) => (i + 1) % n); }, 7000);
     return () => clearInterval(t);
-  }, [auto, n]);
+  }, [auto, aangeraakt, n]);
   useEffect(() => {
     const on = () => setHidden(document.hidden);
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
   if (ready && !n) return null;
-  if (!n) return <div className="shop-pro-spot" aria-hidden="true" />; // plek vasthouden tijdens het laden (geen verspringen)
+  if (!n) return <div className="shop-pro-spot" aria-hidden="true"><div className="shop-pro-spot-media" /><div className="shop-pro-spot-info shop-pro-spot-wacht" /></div>; // plek vasthouden tijdens het laden (geen verspringen)
   const i = idx % n;
   const p = products[i];
   const step = (d) => { setMoved(true); setIdx((x) => (x + d + n) % n); };

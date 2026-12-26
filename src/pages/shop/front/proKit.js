@@ -76,7 +76,8 @@ export const stockLabel = (st) => ({ out: tNL("Uitverkocht"), low: tNL("Bijna ui
  */
 export function cardBadges(p) {
   const out = [];
-  if (p?.sale_pct || (p?.list_price && Number(p.list_price) > Number(p.price || 0))) out.push({ kind: 'sale', label: p.sale_pct ? `−${p.sale_pct}%` : tNL("Sale") });
+  // has_sale: alleen een andere uitvoering is afgeprijsd; dan het label zonder percentage en zonder vanprijs.
+  if (p?.sale_pct || p?.has_sale || (p?.list_price && Number(p.list_price) > Number(p.price || 0))) out.push({ kind: 'sale', label: p.sale_pct ? `−${p.sale_pct}%` : tNL("Sale") });
   for (const b of p?.badges || []) {
     if (b?.kind === 'new') out.push({ kind: 'new', label: tNL("Nieuw") });
     else if (b?.kind === 'bestseller') out.push({ kind: 'bestseller', label: tNL("Bestseller") });

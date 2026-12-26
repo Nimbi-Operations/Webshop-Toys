@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { tNL, tNLt } from '../../../i18n/tNL';
 import { INK, SUB, LINE, btn, ghost, input, eurText, Err } from './ui';
+import { keuzeNaamVan, kiesMelding } from '../front/keuze';
 import { track, consentForCheckout } from './consent';
 import { Purchases } from './ProductTypes'; // downloads en afspraken van deze bestelling
 
@@ -31,9 +32,10 @@ function PostPurchaseOffer({ api, checkoutId, root }) {
   }, [o]);
   if (!o || left === 0) return null;
   const v = o.product.variants.find((x) => x.sku_ref === sku) || o.product.variants[0];
+  const keuze = keuzeNaamVan(o.product.variants.map((x) => x.size));
   const add = async () => {
     setErr(null);
-    if (!sku) { setErr(tNL("Kies eerst een maat.")); return; }
+    if (!sku) { setErr(kiesMelding(keuze)); return; }
     setBusy(true);
     try {
       const d = await api('/checkout-plus/offer/accept', { method: 'POST', body: { checkout_id: checkoutId, token: o.token, sku_ref: sku, accept_terms: accept,
@@ -53,8 +55,8 @@ function PostPurchaseOffer({ api, checkoutId, root }) {
           <div style={{ margin: '6px 0' }}>{o.discount_pct > 0 && <s style={{ color: SUB, marginRight: 6 }}>{eurText(v.price)}</s>}<b>{eurText(v.offer_price)}</b>
             {o.discount_pct > 0 && <span style={{ color: '#166534', fontSize: 13 }}> · {tNLt`${o.discount_pct}% korting`}</span>}</div>
           {o.product.variants.length > 1 && (
-            <select style={{ ...input, width: 'auto', marginBottom: 8 }} value={sku} onChange={(e) => setSku(e.target.value)} aria-label={tNL("Maat")}>
-              <option value="">{tNL("Kies een maat")}</option>{o.product.variants.map((x) => <option key={x.sku_ref} value={x.sku_ref}>{[x.size, x.color].filter(Boolean).join(' · ') || tNL("Standaard")}</option>)}
+            <select style={{ ...input, width: 'auto', marginBottom: 8 }} value={sku} onChange={(e) => setSku(e.target.value)} aria-label={keuze}>
+              <option value="">{keuze === tNL("Maat") ? tNL("Kies een maat") : tNL("Kies een optie")}</option>{o.product.variants.map((x) => <option key={x.sku_ref} value={x.sku_ref}>{[x.size, x.color].filter(Boolean).join(' · ') || tNL("Standaard")}</option>)}
             </select>
           )}
           {o.terms_required && <label style={{ display: 'flex', gap: 8, fontSize: 13, marginBottom: 8 }}><input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
@@ -101,6 +103,13 @@ export default function ThankYouPlus({ api, query, onPaid, go, root }) {
       <Purchases api={api} checkoutId={id} go={go} />
       <button type="button" style={ghost} onClick={() => go('/')}>{tNL("Verder winkelen")}</button>
       {!query.get('abonnement') && <PostPurchaseOffer api={api} checkoutId={id} root={root} />}
+    </div>
+  );
+  if (s.duplicate) return (
+    <div style={{ maxWidth: 640 }}>
+      <h1 style={{ fontSize: 24 }}>{tNL("Je had deze bestelling al betaald")}</h1>
+      <p>{tNLt`Je bestelnummer is ${s.order_number}. De tweede betaling storten we terug. Het kan een paar werkdagen duren voor het geld op je rekening staat.`}</p>
+      <button type="button" style={ghost} onClick={() => go('/')}>{tNL("Verder winkelen")}</button>
     </div>
   );
   if (s.status === 'pending') return <div style={{ color: SUB }}>{tNL("We wachten nog op de bevestiging van je betaling. Je krijgt een mail zodra die binnen is.")}</div>;

@@ -16,6 +16,7 @@ import { ProIcon } from './front/ProIcons';
 import { PRODUCT_MEDIA, PRODUCT_IMG, productThumb } from './front/themeKit';
 import { thumbImg } from './front/proKit';
 import { productPath } from './productPath';
+import { Field, FormErrors, Err } from './formFields';
 import { tShop, translateWidgetConfig, shopTextsKey, shopLocale } from './front/shopTexts';
 import { translateError } from '../../i18n/translateError'; // teksten in de taal van de bezoeker
 import { deliveryText } from './levering';
@@ -23,10 +24,11 @@ import { useDialog } from './legal/a11y';
 import { useShopMarketing, InterestChoice } from './marketing/ShopMarketing';
 import { enablePush, pushSupported, pushToken } from './shopPush';
 
-const INK = '#111'; const SUB = '#6b7280'; const LINE = '#e5e7eb'; const BG = '#fafafa'; const GOLD = '#b45309'; const OK = '#166534'; const RED = '#b91c1c';
-const btn = { background: INK, color: '#fff', border: 0, padding: '10px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
-const ghost = { background: '#fff', color: INK, border: `1px solid ${LINE}`, padding: '8px 12px', fontSize: 14, cursor: 'pointer' };
-const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '9px 11px', fontSize: 14, background: '#fff', color: INK };
+// Kleuren, hoeken en knoppen uit het thema (CSS-variabelen, front/themeKit.js); de waarde na de komma is de standaard.
+const INK = 'var(--shop-text, #111)'; const SUB = 'var(--shop-muted, #6b7280)'; const LINE = 'var(--shop-border, #e5e7eb)'; const BG = 'var(--shop-surface, #fafafa)'; const GOLD = '#b45309'; const OK = '#166534'; const RED = '#b91c1c';
+const btn = { background: 'var(--shop-primary, #111)', color: 'var(--shop-button-text, #fff)', border: 0, borderRadius: 'var(--shop-radius, 0)', padding: '10px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
+const ghost = { background: 'var(--shop-bg, #fff)', color: INK, border: `1px solid ${LINE}`, borderRadius: 'var(--shop-radius, 0)', padding: '8px 12px', fontSize: 14, cursor: 'pointer' };
+const input = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, padding: '9px 11px', fontSize: 16, background: 'var(--shop-bg, #fff)', color: INK };
 const link = { background: 'none', border: 0, padding: 0, color: INK, textDecoration: 'underline', cursor: 'pointer', fontSize: 14 };
 const eur = (v) => (v == null ? '' : `€ ${Number(v).toFixed(2).replace('.', ',')}`);
 const num1 = (v) => String(v).replace('.', ',');
@@ -79,7 +81,7 @@ export function useWidgetConfig(api) {
 const BADGE_BG = { sale: RED, bestseller: INK, new: '#1d4ed8', restocked: OK, low_stock: '#c2410c' };
 export function Badges({ items }) {
   if (!items?.length) return null;
-  return <div className="shop-badges" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>{items.map((b) => <span key={b.kind} className="shop-badge" style={{ background: BADGE_BG[b.kind] || INK, color: '#fff', fontWeight: 700, padding: '2px 6px' }}>{tNL(b.label)}</span>)}</div>;
+  return <div className="shop-badges" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>{items.map((b) => <span key={b.kind} className="shop-badge" style={{ background: BADGE_BG[b.kind] || INK, color: !BADGE_BG[b.kind] || b.kind === 'bestseller' ? 'var(--shop-bg, #fff)' : '#fff', fontWeight: 700, padding: '2px 6px' }}>{tNL(b.label)}</span>)}</div>;
 }
 export function MiniRating({ rating }) {
   if (!rating?.count) return null;
@@ -191,12 +193,12 @@ function AlertForm({ api, refId, kind, skuRef, onDone, channels = ['email'] }) {
       }
       const d = await api(`/products/${encodeURIComponent(refId)}/alerts`, { method: 'POST', body });
       setMsg(d.message); onDone?.();
-    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    } catch (x) { setErr(x); } finally { setBusy(false); }
   };
   if (msg) return <div role="status" style={{ fontSize: 14, color: OK, margin: '8px 0' }}>{msg}</div>;
   const choose = opts.length > 1;
   return (
-    <form onSubmit={send} style={{ border: `1px solid ${LINE}`, padding: 12, margin: '8px 0', background: BG }}>
+    <FormErrors error={err}><form onSubmit={send} style={{ border: `1px solid ${LINE}`, padding: 12, margin: '8px 0', background: BG }}>
       <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>{choose
         ? (kind === 'price' ? tNL('Laat het me weten als de prijs zakt') : tNL('Laat het me weten als hij weer op voorraad is'))
         : (kind === 'price' ? tNL('Mail me als de prijs zakt') : tNL('Mail me als hij weer op voorraad is'))}</div>
@@ -209,10 +211,10 @@ function AlertForm({ api, refId, kind, skuRef, onDone, channels = ['email'] }) {
           ))}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {channel === 'email' && <input style={{ ...input, flex: '1 1 200px' }} type="email" required placeholder={tNL('Je e-mailadres')} aria-label={tNL('Je e-mailadres')} value={email} onChange={(e) => setEmail(e.target.value)} />}
-        {channel === 'whatsapp' && <input style={{ ...input, flex: '1 1 200px' }} type="tel" required autoComplete="tel" placeholder={tNL('Je mobiele nummer')} aria-label={tNL('Je mobiele nummer')} value={phone} onChange={(e) => setPhone(e.target.value)} />}
-        {kind === 'price' && <input style={{ ...input, flex: '0 1 140px' }} inputMode="decimal" placeholder={tNL('Doelprijs (optioneel)')} aria-label={tNL('Doelprijs')} value={target} onChange={(e) => setTarget(e.target.value)} />}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        {channel === 'email' && <Field name={tNL('Je e-mailadres')} field="email" style={{ flex: '1 1 200px', marginBottom: 0 }}><input style={input} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>}
+        {channel === 'whatsapp' && <Field name={tNL('Je mobiele nummer')} field="phone" style={{ flex: '1 1 200px', marginBottom: 0 }}><input style={input} type="tel" required autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>}
+        {kind === 'price' && <Field name={tNL('Doelprijs (optioneel)')} field="target_price" style={{ flex: '0 1 160px', marginBottom: 0 }}><input style={input} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></Field>}
         <button type="submit" style={btn} disabled={busy || (channel === 'whatsapp' && !consent)}>{channel === 'push' ? tNL('Melding aanzetten') : tNL('Aanmelden')}</button>
       </div>
       {channel === 'whatsapp' && (
@@ -221,12 +223,12 @@ function AlertForm({ api, refId, kind, skuRef, onDone, channels = ['email'] }) {
           <span>{tNL('Ik wil hierover één WhatsApp-bericht van deze winkel ontvangen.')}</span>
         </label>
       )}
-      {err && <div role="alert" style={{ color: RED, fontSize: 13, marginTop: 6 }}>{err}</div>}
+      <Err text={err} />
       <div style={{ fontSize: 12, color: SUB, marginTop: 6 }}>{channel === 'push'
         ? tNL('Je browser vraagt om toestemming. Je krijgt één melding; uitzetten kan altijd in je browser of bij Mijn account.')
         : channel === 'whatsapp' ? tNL('We gebruiken je nummer alleen voor dit ene bericht.')
           : tNL('Je krijgt één mail, met een link om je af te melden.')}</div>
-    </form>
+    </form></FormErrors>
   );
 }
 
@@ -235,25 +237,22 @@ function PriceMatchForm({ api, refId, text }) {
   const [f, setF] = useState({ url: '', price: '', email: '' }); const [msg, setMsg] = useState(null); const [err, setErr] = useState(null);
   const send = async (e) => {
     e.preventDefault(); setErr(null);
-    try { const d = await api(`/products/${encodeURIComponent(refId)}/price-match`, { method: 'POST', body: f }); setMsg(d.message); } catch (x) { setErr(x.message); }
+    try { const d = await api(`/products/${encodeURIComponent(refId)}/price-match`, { method: 'POST', body: f }); setMsg(d.message); } catch (x) { setErr(x); }
   };
   if (msg) return <div role="status" style={{ fontSize: 14, color: OK, margin: '8px 0' }}>{msg}</div>;
   return (
-    <form onSubmit={send} style={{ border: `1px solid ${LINE}`, padding: 12, margin: '8px 0', background: BG }}>
+    <FormErrors error={err}><form onSubmit={send} style={{ border: `1px solid ${LINE}`, padding: 12, margin: '8px 0', background: BG }}>
       <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{tNL('Elders goedkoper gezien?')}</div>
       {text && <div style={{ fontSize: 13, color: SUB, marginBottom: 8 }}>{text}</div>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <input style={{ ...input, flex: '1 1 260px' }} type="url" required placeholder={tNL('Link naar het product bij de andere winkel')} aria-label={tNL('Link naar het product bij de andere winkel')}
-          value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />
-        <input style={{ ...input, flex: '0 1 120px' }} inputMode="decimal" required placeholder={tNL('Prijs daar')} aria-label={tNL('Prijs bij de andere winkel')}
-          value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
-        <input style={{ ...input, flex: '1 1 200px' }} type="email" required placeholder={tNL('Je e-mailadres')} aria-label={tNL('Je e-mailadres')}
-          value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <Field name={tNL('Link naar het product bij de andere winkel')} field="url" style={{ flex: '1 1 260px', marginBottom: 0 }}><input style={input} type="url" required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
+        <Field name={tNL('Prijs bij de andere winkel')} field="price" style={{ flex: '0 1 180px', marginBottom: 0 }}><input style={input} inputMode="decimal" required value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
+        <Field name={tNL('Je e-mailadres')} field="email" style={{ flex: '1 1 200px', marginBottom: 0 }}><input style={input} type="email" required autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <button type="submit" style={btn}>{tNL('Versturen')}</button>
       </div>
-      {err && <div role="alert" style={{ color: RED, fontSize: 13, marginTop: 6 }}>{err}</div>}
+      <Err text={err} />
       <div style={{ fontSize: 12, color: SUB, marginTop: 6 }}>{tNL('We gebruiken je e-mailadres alleen om je over deze melding te mailen.')}</div>
-    </form>
+    </form></FormErrors>
   );
 }
 
@@ -516,7 +515,7 @@ export function RecentPurchases({ api, cfg, go }) {
   if (!p) return null;
   const ago = p.minutes_ago < 60 ? tNLt`${Math.max(1, p.minutes_ago)} min geleden` : tNLt`${Math.round(p.minutes_ago / 60)} uur geleden`;
   return (
-    <div role="status" style={{ position: 'fixed', left: 16, bottom: 16, zIndex: 30, background: '#fff', border: `1px solid ${LINE}`, boxShadow: '0 8px 24px rgba(0,0,0,.12)', display: 'flex', gap: 10, alignItems: 'center', padding: 10, maxWidth: 340, fontSize: 13 }}>
+    <div role="status" style={{ position: 'fixed', left: 16, bottom: 16, zIndex: 30, background: 'var(--shop-bg, #fff)', border: `1px solid ${LINE}`, boxShadow: '0 8px 24px rgba(0,0,0,.12)', display: 'flex', gap: 10, alignItems: 'center', padding: 10, maxWidth: 340, fontSize: 13 }}>
       {p.image && <img src={p.image} alt="" style={productThumb({ width: 44, height: 56 })} />}
       <button type="button" onClick={() => go(productPath(p))} style={{ background: 'none', border: 0, textAlign: 'left', cursor: 'pointer', padding: 0, color: INK, fontSize: 13 }}>
         {p.city ? tNLt`Iemand uit ${p.city} kocht` : tNL('Iemand kocht')} <b>{p.title}</b><div style={{ color: SUB }}>{ago}</div>
@@ -547,13 +546,13 @@ export function NewsletterPopup({ api, cfg, slug }) {
   const send = async (e) => { e.preventDefault(); setErr(null); try { const d = await api('/newsletter', { method: 'POST', body: { email, consent: ok, source: 'popup', ...(interests.length ? { interests } : {}) } }); setMsg(d.message); } catch (x) { setErr(x.message); } };
   return (
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={n.title} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => setShow(false)}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', maxWidth: 420, width: '100%', padding: 22, position: 'relative' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--shop-bg, #fff)', maxWidth: 420, width: '100%', padding: 22, position: 'relative' }}>
         <button type="button" aria-label={tNL('Sluiten')} onClick={() => setShow(false)} style={{ position: 'absolute', right: 10, top: 6, background: 'none', border: 0, fontSize: 22, cursor: 'pointer' }}>×</button>
         <h2 style={{ marginTop: 0, fontSize: 20 }}>{n.title}</h2>
         <p style={{ fontSize: 14 }}>{n.text}</p>
         {msg ? <p role="status" style={{ color: OK, fontSize: 14 }}>{msg}</p> : (
           <form onSubmit={send}>
-            <input style={input} type="email" required placeholder={tNL('Je e-mailadres')} aria-label={tNL('Je e-mailadres')} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field name={tNL('Je e-mailadres')} field="email"><input style={input} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             <InterestChoice cfg={mk} value={interests} onChange={setInterests} />
             <label style={{ display: 'flex', gap: 8, fontSize: 13, margin: '10px 0' }}><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> <span>{n.consent_text}</span></label>
             <button type="submit" style={{ ...btn, width: '100%' }}>{tNL('Inschrijven')}</button>
@@ -584,15 +583,15 @@ export function Assistant({ api, cfg, go }) {
   };
   if (!open) return <button type="button" onClick={() => setOpen(true)} style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 40, ...btn, borderRadius: 999, padding: '12px 18px', boxShadow: '0 6px 20px rgba(0,0,0,.2)', display: 'inline-flex', alignItems: 'center', gap: 8 }}><ProIcon name="chat" size={18} />{a.name}</button>;
   return (
-    <div role="dialog" aria-label={a.name} style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 40, width: 'min(380px, calc(100vw - 32px))', height: 'min(560px, calc(100vh - 100px))', background: '#fff', border: `1px solid ${LINE}`, boxShadow: '0 12px 32px rgba(0,0,0,.18)', display: 'flex', flexDirection: 'column' }}>
+    <div role="dialog" aria-label={a.name} style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 40, width: 'min(380px, calc(100vw - 32px))', height: 'min(560px, calc(100vh - 100px))', background: 'var(--shop-bg, #fff)', border: `1px solid ${LINE}`, boxShadow: '0 12px 32px rgba(0,0,0,.18)', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: `1px solid ${LINE}`, fontWeight: 700 }}>{a.name}<button type="button" aria-label={tNL('Sluiten')} onClick={() => setOpen(false)} style={{ background: 'none', border: 0, fontSize: 20, cursor: 'pointer' }}>×</button></div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 12, fontSize: 14 }} aria-live="polite">
         <div style={{ background: BG, padding: '8px 10px', marginBottom: 8 }}>{a.greeting}</div>
         {msgs.map((m, i) => (
           <div key={i} style={{ margin: '8px 0', textAlign: m.role === 'user' ? 'right' : 'left' }}>
-            <div style={{ display: 'inline-block', background: m.role === 'user' ? INK : BG, color: m.role === 'user' ? '#fff' : INK, padding: '8px 10px', maxWidth: '85%', textAlign: 'left', whiteSpace: 'pre-line' }}>{m.content}</div>
+            <div style={{ display: 'inline-block', background: m.role === 'user' ? INK : BG, color: m.role === 'user' ? 'var(--shop-bg, #fff)' : INK, padding: '8px 10px', maxWidth: '85%', textAlign: 'left', whiteSpace: 'pre-line' }}>{m.content}</div>
             {m.products?.length > 0 && <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 6 }}>{m.products.map((p) => (
-              <button key={p.ref} type="button" onClick={() => { setOpen(false); go(productPath(p)); }} style={{ flex: '0 0 110px', background: '#fff', border: `1px solid ${LINE}`, padding: 6, textAlign: 'left', cursor: 'pointer', fontSize: 12, color: INK }}>
+              <button key={p.ref} type="button" onClick={() => { setOpen(false); go(productPath(p)); }} style={{ flex: '0 0 110px', background: 'var(--shop-bg, #fff)', border: `1px solid ${LINE}`, padding: 6, textAlign: 'left', cursor: 'pointer', fontSize: 12, color: INK }}>
                 {p.image && <img src={p.image} alt="" style={productThumb({ width: '100%', height: 110 })} />}<div style={{ lineHeight: 1.25, marginTop: 4 }}>{p.title}</div><b>{eur(p.price)}</b>
               </button>))}</div>}
           </div>

@@ -12,7 +12,7 @@ import { shopLocale } from './shopTexts'; // datums in de taal van de bezoeker
 import { SectionList } from './HomeSections';
 import { FollowBrandButton } from '../marketing/ShopMarketing';
 import { shopSlug } from '../checkout/ui';
-import { safeImg, rewriteInternalLinks, splitDuration, shortDuration } from './themeKit';
+import { safeImg, rewriteInternalLinks, splitDuration } from './themeKit';
 
 const INK = 'var(--shop-text, #111)'; const SUB = 'var(--shop-muted, #6b7280)'; const LINE = 'var(--shop-border, #e5e7eb)'; const BG = 'var(--shop-surface, #fafafa)';
 const ACCENT = 'var(--shop-accent, #b91c1c)';
@@ -180,39 +180,46 @@ export function BrandTeaser({ api, brand, root, go, variant = 'link' }) {
 }
 
 // ── Aftelklok ────────────────────────────────────────────────────────────────
-function useNow(active) {
+// WCAG 2.2.2: de klok toont dagen, uren en minuten en verandert dus hooguit één keer per minuut; geen seconden.
+// targets: tijdstippen (ms). Wordt wakker net na elke minuutgrens, en als een tijdstip bereikt is.
+function useNow(targets) {
   const [now, setNow] = useState(() => Date.now());
+  const key = targets.filter(Boolean).join('|');
   useEffect(() => {
-    if (!active) return undefined;
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [active]);
+    if (!key) return undefined;
+    const ends = key.split('|').map(Number);
+    let t;
+    const tick = () => {
+      const cur = Date.now(); setNow(cur);
+      const left = ends.map((x) => x - cur).filter((x) => x > 0);
+      if (left.length) t = setTimeout(tick, Math.min(...left.map((x) => (x > 60000 ? (x % 60000) + 1000 : x))));
+    };
+    tick();
+    return () => clearTimeout(t);
+  }, [key]);
   return now;
 }
-/** Volledige tekst voor schermlezers: "2 dagen, 3 uur en 12 minuten". */
+/** Resterende tijd in woorden: "2 dagen, 3 uur en 12 minuten"; onder de minuut "minder dan 1 minuut". */
 export function durationText(seconds) {
-  const { d, h, m, s } = splitDuration(seconds);
+  const { d, h, m } = splitDuration(seconds);
   const parts = [];
   if (d) parts.push(d === 1 ? tNL("1 dag") : tNLt`${d} dagen`);
   if (h) parts.push(tNLt`${h} uur`);
   if (m) parts.push(m === 1 ? tNL("1 minuut") : tNLt`${m} minuten`);
-  if (!d && (s || !parts.length)) parts.push(s === 1 ? tNL("1 seconde") : tNLt`${s} seconden`);
+  if (!parts.length) return tNL("minder dan 1 minuut");
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ${tNL("en")} ${parts[parts.length - 1]}` : parts[0];
 }
-/** Aftelklok: elke seconde, maar niet voorgelezen (aria-live off); de volledige tekst staat erbij voor schermlezers. */
+/** Resterende tijd van een actie. Wijzigt per minuut en wordt niet uit zichzelf voorgelezen (aria-live off). */
 function Countdown({ seconds, upcoming = false, compact = false }) {
-  const lead = upcoming ? tNL("Begint over") : tNL("Nog");
   return (
-    <div role="timer" aria-live="off" aria-atomic="true" style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: compact ? 13 : 15 }}>
-      <span aria-hidden="true" style={{ color: SUB }}>{lead}</span>
-      <span aria-hidden="true" style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', fontSize: compact ? 15 : 22, color: upcoming ? INK : ACCENT }}>{shortDuration(seconds)}</span>
-      <span className="shop-sr-only">{upcoming ? tNLt`Deze actie begint over ${durationText(seconds)}.` : tNLt`Deze actie loopt nog ${durationText(seconds)}.`}</span>
+    <div role="timer" aria-live="off" aria-atomic="true" style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap', fontSize: compact ? 13 : 15 }}>
+      <span style={{ color: SUB }}>{upcoming ? tNL("Begint over") : tNL("Nog")}</span>{' '}
+      <span style={{ fontWeight: 700, fontSize: compact ? 15 : 20, color: upcoming ? INK : ACCENT }}>{durationText(seconds)}</span>
     </div>
   );
 }
 /**
- * Stand van een deal, per seconde bijgewerkt vanaf seconds_left / seconds_to_start (bij het laden omgezet naar een
+ * Stand van een deal, per minuut bijgewerkt vanaf seconds_left / seconds_to_start (bij het laden omgezet naar een
  * vast tijdstip op de klok van de bezoeker). { left, toStart, ended, upcoming }.
  */
 function useDealClock(deal) {
@@ -223,7 +230,7 @@ function useDealClock(deal) {
       start: deal && !deal.active && deal.seconds_to_start != null ? t + Number(deal.seconds_to_start) * 1000 : null,
     };
   }, [deal]);
-  const now = useNow(!!(marks.end || marks.start));
+  const now = useNow([marks.end, marks.start]);
   const left = marks.end ? Math.max(0, Math.ceil((marks.end - now) / 1000)) : null;
   const toStart = marks.start ? Math.max(0, Math.ceil((marks.start - now) / 1000)) : null;
   return { left, toStart, ended: !!deal && ((deal.active && left === 0) || (!deal.active && deal.seconds_to_start == null)), upcoming: !!deal && !deal.active && toStart != null && toStart > 0, started: toStart === 0 };

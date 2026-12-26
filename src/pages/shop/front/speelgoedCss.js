@@ -339,7 +339,7 @@ export function speelgoedCss(s) {
     // Categorie op de telefoon: de filterknop (gedeeld) komt pas na de facetten en duwt dan de resultaten omlaag. Zolang
     // hij er nog niet is houdt een lege regel van dezelfde hoogte zijn plek vrij; de sorteerrij scrollt opzij in plaats
     // van een tweede regel te krijgen als het aantal producten verschijnt.
-    `@media (max-width:640px){${s} div:has(>#shop-results):not(:has(>aside))::before{content:"";flex:1 1 100%;height:50px}`
+    `@media (max-width:640px){`
       + `${s} .shop-pro-sortbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}${s} .shop-pro-sortbar::-webkit-scrollbar{display:none}${s} .shop-pro-sortbar>*{flex:none}}`,
     `@media (max-width:800px){${s} .shop-sg-footer li>a,${s} .shop-sg-legal>a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}}`,
     `@media (max-width:800px){${s} .shop-sg-footer-main{grid-template-columns:1fr}${s} .shop-sg-footer-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}`,

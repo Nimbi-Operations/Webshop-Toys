@@ -4,7 +4,7 @@
 // klant de voorkeuren opent via de footer: <CookieSettingsLink /> of openCookieSettings().
 // In ShopPage.jsx één keer gemount: <ConsentBanner api={api} slug={slug} path={path} />.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { tNL } from '../../../i18n/tNL';
 import { initConsent, getConsent, saveConsent, openCookieSettings, trackPage } from './consent';
 import { INK, SUB, LINE, usePlusConfig } from './ui';
@@ -13,8 +13,9 @@ import PixelDebug from './PixelDebug';
 const PIXEL_NAMES = { ga4: 'Google Analytics 4', google_ads: 'Google Ads', meta: 'Meta (Facebook, Instagram)', tiktok: 'TikTok', pinterest: 'Pinterest', microsoft_uet: 'Microsoft Advertising' };
 // Kleuren, letter en hoeken uit het winkelthema (themeKit: --shop-*), met de oude waarden als terugval.
 const T_INK = `var(--shop-text, ${INK})`; const T_LINE = `var(--shop-border, ${LINE})`;
-const choiceBtn = { flex: '1 1 140px', background: `var(--shop-primary, ${INK})`, color: 'var(--shop-button-text, #fff)', border: `1px solid var(--shop-primary, ${INK})`,
-  borderRadius: 'var(--shop-radius, 0px)', padding: '11px 14px', fontSize: 15, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' };
+const choiceBtn = { flex: '1 1 130px', minHeight: 44, // 130: ook op een smalle telefoon weigeren en accepteren naast elkaar
+  background: `var(--shop-primary, ${INK})`, color: 'var(--shop-button-text, #fff)', border: `1px solid var(--shop-primary, ${INK})`,
+  borderRadius: 'var(--shop-radius, 0px)', padding: '11px 8px', fontSize: 14.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' };
 const plainBtn = { ...choiceBtn, background: 'var(--shop-bg, #fff)', color: T_INK, border: `1px solid ${T_LINE}` };
 
 /** Link voor de footer ("Cookie-instellingen"): opent de voorkeuren. */
@@ -29,16 +30,21 @@ export default function ConsentBanner({ api, slug, path = null }) {
   const [prefs, setPrefs] = useState(false);
   const [sel, setSel] = useState({ analytics: false, marketing: false });
   const [busy, setBusy] = useState(false);
+  const boxRef = useRef(null); const backTo = useRef(null); // geopend via de footerlink: focus naar het venster en daarna terug
   useEffect(() => {
     if (!cfg?.consent) return;
     initConsent(slug, cfg);
     if (cfg.consent.show && !getConsent().decided) setOpen(true);
   }, [cfg, slug]);
   useEffect(() => {
-    const on = () => { const c = getConsent(); setSel({ analytics: c.analytics, marketing: c.marketing }); setPrefs(true); setOpen(true); };
+    const on = () => { backTo.current = document.activeElement; const c = getConsent(); setSel({ analytics: c.analytics, marketing: c.marketing }); setPrefs(true); setOpen(true); };
     window.addEventListener('nimbi:cookie-settings', on);
     return () => window.removeEventListener('nimbi:cookie-settings', on);
   }, []);
+  useEffect(() => {
+    if (open && backTo.current) boxRef.current?.focus();
+    if (!open && backTo.current) { if (document.contains(backTo.current)) backTo.current.focus?.(); backTo.current = null; }
+  }, [open]);
   useEffect(() => { if (path != null) trackPage(path); }, [path]);
   if (!open || !cfg?.consent) return <><PixelDebug /></>; // zelfde plek als hieronder: paneel blijft staan
   const c = cfg.consent;
@@ -49,8 +55,8 @@ export default function ConsentBanner({ api, slug, path = null }) {
   return (
     <>
     <PixelDebug />
-    <div role="dialog" aria-modal="false" aria-labelledby="nimbi-consent-title" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 70, background: 'var(--shop-bg, #fff)', borderTop: `1px solid ${T_LINE}`, boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
-      <div style={{ maxWidth: 920, margin: '0 auto', padding: '16px', fontFamily: 'var(--shop-font-body, system-ui, -apple-system, Segoe UI, sans-serif)', color: T_INK }}>
+    <div ref={boxRef} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="nimbi-consent-title" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 70, maxHeight: '85vh', overflowY: 'auto', background: 'var(--shop-bg, #fff)', borderTop: `1px solid ${T_LINE}`, boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
+      <div style={{ maxWidth: 920, margin: '0 auto', padding: '14px 16px', fontFamily: 'var(--shop-font-body, system-ui, -apple-system, Segoe UI, sans-serif)', color: T_INK }}>
         <h2 id="nimbi-consent-title" style={{ fontSize: 17, margin: '0 0 6px', fontFamily: 'var(--shop-font-heading, inherit)' }}>{c.title}</h2>
         <p style={{ fontSize: 14, margin: '0 0 10px', lineHeight: 1.5 }}>{c.text}{c.privacy_url ? <> <a href={c.privacy_url} target="_blank" rel="noreferrer" style={{ color: T_INK }}>{tNL("Lees de privacyverklaring")}</a>.</> : null}</p>
         {prefs && (

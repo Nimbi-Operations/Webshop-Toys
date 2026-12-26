@@ -174,7 +174,7 @@ function Newsletter({ api, s, cfg }) {
         <div style={{ display: 'flex', gap: 8 }}>
           <label style={{ flex: 1 }}><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{tNL("E-mailadres")}</span>
             <input type="email" required autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} placeholder={tNL("Je e-mailadres")}
-              style={{ width: '100%', boxSizing: 'border-box', border: '1px solid var(--shop-border, #e5e7eb)', padding: '10px 12px', fontSize: 15, background: 'var(--shop-bg, #fff)', color: 'var(--shop-text, #111)' }} /></label>
+              style={{ width: '100%', boxSizing: 'border-box', border: '1px solid var(--shop-border, #e5e7eb)', padding: '10px 12px', fontSize: 16, background: 'var(--shop-bg, #fff)', color: 'var(--shop-text, #111)' }} /></label>
           <button type="submit" className="shop-btn">{tNL("Aanmelden")}</button>
         </div>
         <InterestChoice cfg={mk} value={interests} onChange={setInterests} />

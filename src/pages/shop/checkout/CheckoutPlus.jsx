@@ -8,7 +8,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tNL, tNLt } from '../../../i18n/tNL';
-import { INK, SUB, LINE, BG, btn, ghost, input, linkBtn, eurText, Err, Field, usePlusConfig, shopSlug, LineProps } from './ui';
+import { INK, SUB, LINE, BG, btn, ghost, input, linkBtn, eurText, Err, Field, FormErrors, Check, errText, usePlusConfig, shopSlug, LineProps } from './ui';
+import { useRegelFotos, RegelFoto } from '../front/regelFoto';
 import AddressFields from './AddressFields';
 import SocialLogin from './SocialLogin';
 import DeliveryPicker from './DeliveryPicker';
@@ -28,15 +29,17 @@ export const METHOD_NAMES = { ideal: 'iDEAL', creditcard: 'Creditcard', banconta
 const fromBook = (a) => ({ street: a?.street || '', houseNr: a?.houseNr || '', houseNrExt: a?.houseNrExt || '', postcode: a?.postcode || '', city: a?.city || '' });
 const itemsOf = (q) => (q?.parts || []).flatMap((p) => p.lines || []).filter((l) => !l.extra).map((l) => ({ ref: l.ref, title: l.title, brand: l.brand, price: l.price, quantity: l.quantity, variant: l.size || undefined }));
 
-function Summary({ q }) {
+function Summary({ q, api }) {
+  const foto = useRegelFotos(api, (q?.parts || []).flatMap((p) => p.lines || []).filter((l) => !l.extra));
   if (!q) return null;
   const row = (l, v, bold) => <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: bold ? 17 : 14, fontWeight: bold ? 700 : 400, margin: '6px 0' }}><span>{l}</span><span>{v}</span></div>;
   const lines = (q.parts || []).flatMap((p) => p.lines || []);
   return (
     <div style={{ background: BG, border: `1px solid ${LINE}`, padding: 16 }}>
       {lines.map((l, i) => (
-        <div key={`${l.sku_ref}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 14, padding: '4px 0', borderBottom: `1px solid ${LINE}` }}>
-          <div>{l.quantity > 1 ? `${l.quantity} × ` : ''}{l.title}{l.color ? ` · ${l.color}` : ''}{l.size ? ` · ${l.size}` : ''}<LineProps line={l} /></div><div>{eurText(l.total)}</div>
+        <div key={`${l.sku_ref}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, padding: '8px 0', borderBottom: `1px solid ${LINE}` }}>
+          {!l.extra && <RegelFoto src={foto(l)} px={48} />}
+          <div style={{ flex: 1, minWidth: 0 }}>{l.quantity > 1 ? `${l.quantity} × ` : ''}{l.title}{l.color ? ` · ${l.color}` : ''}{l.size ? ` · ${l.size}` : ''}<LineProps line={l} /></div><div style={{ whiteSpace: 'nowrap' }}>{eurText(l.total)}</div>
         </div>
       ))}
       {row(tNL("Subtotaal"), eurText(q.subtotal))}
@@ -94,7 +97,7 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
   const began = useRef(false);
   const apple = useApplePay(!!plus.express?.apple_pay);
 
-  useEffect(() => { if (expressId) api(`/cart/${expressId}`, { token }).then(setExpressCart).catch((e) => setErr(e.message)); }, [api, expressId, token]);
+  useEffect(() => { if (expressId) api(`/cart/${expressId}`, { token }).then(setExpressCart).catch(setErr); }, [api, expressId, token]);
   useEffect(() => { if (token) api('/account/business', { token }).then(setBiz).catch(() => {}); }, [api, token]);
   useEffect(() => {
     if (!token) { setProfile(null); return; }
@@ -117,12 +120,12 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
     if (!cart?.id || !wantPreview) { setPreview(null); return undefined; }
     const t = setTimeout(() => {
       api('/checkout-plus/quote', { method: 'POST', token, body: { cart_id: cart.id, address: { country: cart.country, postcode: addr.postcode, houseNr: addr.houseNr }, delivery, gift: { wrap: gift.wrap } } })
-        .then((d) => { setPreview(d.quote); setErr(null); }).catch((e) => { setPreview(null); setErr(e.message); });
+        .then((d) => { setPreview(d.quote); setErr(null); }).catch((e) => { setPreview(null); setErr(e); });
     }, 300);
     return () => clearTimeout(t);
   }, [api, token, cart?.id, cart?.country, wantPreview, delivery, gift.wrap, addr.postcode, addr.houseNr]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (expressId && !expressCart) return <div style={{ color: SUB }}>{err || tNL("Laden…")}</div>;
+  if (expressId && !expressCart) return <div style={{ color: SUB }}>{errText(err) || tNL("Laden…")}</div>;
   if (!cart?.quote?.parts?.length) return <div><h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Afrekenen")}</h1><p style={{ color: SUB }}>{tNL("Je winkelwagen is leeg.")}</p><a href={`${root || ''}/`} style={{ color: INK }}>{tNL("Verder winkelen")}</a></div>;
   const q = (wantPreview && preview) || cart.quote;
   const providers = info?.payments?.providers || [];
@@ -161,7 +164,7 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
     setErr(null);
     if (!check()) return;
     setBusy(true);
-    try { const d = await submit(extra); window.location.assign(d.payment_url); } catch (x) { setErr(x.message); setBusy(false); }
+    try { const d = await submit(extra); window.location.assign(d.payment_url); } catch (x) { setErr(x); setBusy(false); }
   };
   const applePay = () => {
     setErr(null);
@@ -171,11 +174,11 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
       total: { label: document.title || 'Webshop', amount: Number(q.amount_due ?? q.total).toFixed(2) } });
     session.onvalidatemerchant = async (ev) => {
       try { session.completeMerchantValidation(await api('/checkout-plus/applepay/session', { method: 'POST', body: { validation_url: ev.validationURL, domain: window.location.hostname } })); }
-      catch (x) { session.abort(); setErr(x.message); }
+      catch (x) { session.abort(); setErr(x); }
     };
     session.onpaymentauthorized = async (ev) => {
       try { const d = await submit({ apple_pay_token: ev.payment.token, mollie_method: undefined, payment_provider: 'mollie' }); session.completePayment(S.STATUS_SUCCESS); window.location.assign(d.payment_url); }
-      catch (x) { session.completePayment(S.STATUS_FAILURE); setErr(x.message); }
+      catch (x) { session.completePayment(S.STATUS_FAILURE); setErr(x); }
     };
     session.begin();
   };
@@ -186,8 +189,8 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
     ? (mollieMethod && onMollie ? tNLt`Betalen met ${METHOD_NAMES[mollieMethod] || mollieMethod} (${eurText(due)})` : tNLt`Betalen ${eurText(due)}`) : tNL("Bestellen met cadeaubon");
   const canQuick = quick && token && profile?.enabled !== false && profile?.shipping_address;
   const termsBox = info?.terms?.termsUrl && (
-    <label style={{ display: 'flex', gap: 8, fontSize: 14, marginBottom: 8 }}><input type="checkbox" checked={f.accept} onChange={set('accept')} required={info.terms.requireAccept !== false} />
-      <span>{tNL("Ik ga akkoord met de")} <a href={info.terms.termsUrl} target="_blank" rel="noreferrer" style={{ color: INK }}>{tNL("algemene voorwaarden")}</a>{info.terms.privacyUrl && <> {tNL("en de")} <a href={info.terms.privacyUrl} target="_blank" rel="noreferrer" style={{ color: INK }}>{tNL("privacyverklaring")}</a></>}.</span></label>
+    <Check field="accept_terms" checked={f.accept} onChange={set('accept')} required={info.terms.requireAccept !== false}>
+      {tNL("Ik ga akkoord met de")} <a href={info.terms.termsUrl} target="_blank" rel="noreferrer" style={{ color: INK }}>{tNL("algemene voorwaarden")}</a>{info.terms.privacyUrl && <> {tNL("en de")} <a href={info.terms.privacyUrl} target="_blank" rel="noreferrer" style={{ color: INK }}>{tNL("privacyverklaring")}</a></>}.</Check>
   );
   const payButtons = (
     <>
@@ -204,7 +207,7 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
   if (canQuick) {
     const s = profile.shipping_address;
     return (
-      <form ref={formRef} onSubmit={pay} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32 }}>
+      <FormErrors error={err}><form ref={formRef} onSubmit={pay} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32 }}>
         <div>
           <h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Snel afrekenen")}</h1>
           <div style={{ border: `1px solid ${LINE}`, padding: 14, fontSize: 14, lineHeight: 1.6 }}>
@@ -216,18 +219,18 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
           </div>
           <div style={{ marginTop: 14 }}><ProductConsents q={q} value={productConsents} onChange={setProductConsents} />{termsBox}</div>
         </div>
-        <div><Summary q={q} /><Err text={err} />{payButtons}</div>
-      </form>
+        <div><Summary q={q} api={api} /><Err text={err} />{payButtons}</div>
+      </form></FormErrors>
     );
   }
 
   return (
-    <form ref={formRef} onSubmit={pay} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32 }}>
+    <FormErrors error={err}><form ref={formRef} onSubmit={pay} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32 }}>
       <div>
         <h1 style={{ fontSize: 22, marginTop: 0 }}>{tNL("Afrekenen")}</h1>
         {expressId && <p style={{ fontSize: 14, color: SUB, marginTop: -6 }}>{tNL("Je rekent alleen dit artikel af. Je winkelwagen blijft bewaard.")}</p>}
         {!token && <SocialLogin api={api} />}
-        <Field name={tNL("E-mailadres")}><input style={input} type="email" required value={f.email} onChange={set('email')} autoComplete="email"
+        <Field name={tNL("E-mailadres")} field="customer.email"><input style={input} type="email" required value={f.email} onChange={set('email')} autoComplete="email"
           onBlur={() => { if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) api(`/cart/${cart.id}`, { method: 'PUT', body: { email: f.email }, token }).catch(() => {}); }} /></Field>
         {book.length > 0 && (
           <Field name={tNL("Opgeslagen adres")}>
@@ -239,11 +242,11 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
         )}
         <div style={g2}>
           <Field name={tNL("Voornaam")}><input style={input} value={f.firstName} onChange={set('firstName')} autoComplete="given-name" /></Field>
-          <Field name={tNL("Achternaam")}><input style={input} required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></Field>
+          <Field name={tNL("Achternaam")} field="shipping_address.lastName"><input style={input} required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></Field>
         </div>
         <Field name={tNL("Bedrijf, optioneel")}><input style={input} value={f.company} onChange={set('company')} autoComplete="organization" /></Field>
         {biz?.status === 'approved' && <Field name={tNL("Inkoopordernummer of referentie")}><input style={input} value={f.po} onChange={set('po')} maxLength={40} /></Field>}
-        <AddressFields api={api} lookup={!!plus.address_lookup} country={cart.country} value={addr} onChange={setAddr} />
+        <AddressFields prefix="shipping_address." api={api} lookup={!!plus.address_lookup} country={cart.country} value={addr} onChange={setAddr} />
         <div style={{ fontSize: 14, color: SUB, marginBottom: 12 }}>{tNL("Land")}: {countryName(cart.country)}</div>
         {book.length > 1 && (
           <Field name={tNL("Factuuradres")}>
@@ -253,7 +256,7 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
             </select>
           </Field>
         )}
-        <Field name={wa.order_updates || wa.marketing ? tNL("Mobiel nummer voor WhatsApp en de bezorger") : tNL("Telefoon voor de bezorger, optioneel")}><input style={input} type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" required={wa.order_updates || wa.marketing} /></Field>
+        <Field name={wa.order_updates || wa.marketing ? tNL("Mobiel nummer voor WhatsApp en de bezorger") : tNL("Telefoon voor de bezorger, optioneel")} field={['customer.phone', 'shipping_address.phone']}><input style={input} type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" required={wa.order_updates || wa.marketing} /></Field>
         <DeliveryPicker api={api} token={token} cartId={cart.id} cartKey={cart.item_count} address={{ country: cart.country, postcode: addr.postcode, houseNr: addr.houseNr }} value={delivery} onChange={setDelivery} />
         {(plus.gift?.wrap || plus.gift?.message) && (
           <fieldset style={{ border: `1px solid ${LINE}`, padding: '10px 12px', margin: '0 0 12px' }}>
@@ -273,7 +276,7 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
         <WhatsAppOptIn cfg={mk} value={wa} onChange={setWa} />
       </div>
       <div>
-        <Summary q={q} />
+        <Summary q={q} api={api} />
         <LoyaltyCheckout api={api} token={token} q={q} onChange={setLoyalty} />
         {biz?.status === 'approved' && biz.payment_terms_days != null && due > 0 && (
           <fieldset style={{ border: `1px solid ${LINE}`, padding: 12, marginTop: 12 }}>
@@ -299,6 +302,6 @@ export default function CheckoutPlus({ api, cart: mainCart, info, token, account
         {info?.terms?.returnsText && <p style={{ fontSize: 13, color: SUB, whiteSpace: 'pre-line' }}>{tShop(info.terms.returnsText)}</p>}
         {returnPolicyLines(info, cart.country).length > 0 && <p className="shop-return-policy" style={{ fontSize: 13, color: SUB }}>{returnPolicyLines(info, cart.country).join(' ')}</p>}
       </div>
-    </form>
+    </form></FormErrors>
   );
 }

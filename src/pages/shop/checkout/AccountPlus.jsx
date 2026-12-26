@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { tNL } from '../../../i18n/tNL';
-import { SUB, LINE, OK, btn, ghost, input, linkBtn, Err, Field } from './ui';
+import { SUB, LINE, OK, btn, ghost, input, linkBtn, Err, Field, FormErrors } from './ui';
 import AddressFields from './AddressFields';
 
 /** Inloggen met code: e-mailadres → code (6 cijfers) → ingelogd (setToken). */
@@ -14,23 +14,23 @@ export function CodeLogin({ api, setToken, onCancel }) {
   const [msg, setMsg] = useState(null); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
   const request = async (e) => {
     e.preventDefault(); setErr(null); setBusy(true);
-    try { const d = await api('/account/code/request', { method: 'POST', body: { email } }); setMsg(d.message); setSent(true); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { const d = await api('/account/code/request', { method: 'POST', body: { email } }); setMsg(d.message); setSent(true); } catch (x) { setErr(x); } finally { setBusy(false); }
   };
   const verify = async (e) => {
     e.preventDefault(); setErr(null); setBusy(true);
-    try { const d = await api('/account/code/verify', { method: 'POST', body: { email, code } }); setToken(d.token); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { const d = await api('/account/code/verify', { method: 'POST', body: { email, code } }); setToken(d.token); } catch (x) { setErr(x.field ? x : { message: x.message, field: 'code' }); } finally { setBusy(false); }
   };
   return (
-    <div>
+    <FormErrors error={err}><div>
       {!sent ? (
         <form onSubmit={request}>
-          <Field name={tNL("E-mailadres")}><input style={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
+          <Field name={tNL("E-mailadres")} field="email"><input style={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
           <button type="submit" style={btn} disabled={busy}>{tNL("Stuur mij een code")}</button>
         </form>
       ) : (
         <form onSubmit={verify}>
           {msg && <p role="status" style={{ fontSize: 14, color: OK }}>{msg}</p>}
-          <Field name={tNL("Code uit de mail")}><input style={{ ...input, letterSpacing: 4, fontSize: 20, maxWidth: 200 }} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code}
+          <Field name={tNL("Code uit de mail")} field="code"><input style={{ ...input, letterSpacing: 4, fontSize: 20, maxWidth: 200 }} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></Field>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="submit" style={btn} disabled={busy}>{tNL("Inloggen")}</button>
@@ -40,7 +40,7 @@ export function CodeLogin({ api, setToken, onCancel }) {
       )}
       <Err text={err} />
       {onCancel && <button type="button" style={{ ...linkBtn, marginTop: 12 }} onClick={onCancel}>{tNL("Inloggen met wachtwoord")}</button>}
-    </div>
+    </div></FormErrors>
   );
 }
 

@@ -5,7 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tNL, tNLt } from '../../../i18n/tNL';
-import { mergeTheme, themeCss, fontCssList, linkHref, isExternal, safeImg, announcementActive, nodeSlug, setAccess, takePreviewFromUrl, stopPreview } from './themeKit';
+import { mergeTheme, themeCss, fontCssList, linkHref, isExternal, safeImg, announcementActive, nodeSlug, setAccess, takePreviewFromUrl, stopPreview, winkelStart } from './themeKit';
 import { useAutoFooterColumns } from './StoreChrome';
 import { ProAnnouncement, ProFooter, ProDrawerLinks } from './ProChrome'; // stijl High-end (layout.header/footer = 'pro')
 import { ProIcon } from './ProIcons';
@@ -21,7 +21,10 @@ const SpeelgoedFooter = uitStijl('speelgoed', 'SpeelgoedFooter');
  * het concept; in de live preview van de editor (iframe, zelfde origin) komt het thema per wijziging via postMessage.
  */
 export function useShopTheme(api, slug) {
-  const [state, setState] = useState({ ready: false, theme: mergeTheme(null), locked: false, passwordPage: null, preview: false, draft: false, changes: null });
+  const [state, setState] = useState(() => {
+    const start = winkelStart(slug); // stond al in de pagina: meteen tekenen, /theme hieronder geeft de laatste stand
+    return { ready: !!start, bron: start ? JSON.stringify(start.theme) : null, theme: mergeTheme(start?.theme || null), locked: false, passwordPage: null, preview: false, draft: false, changes: null };
+  });
   const [live, setLive] = useState(null);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
@@ -30,7 +33,9 @@ export function useShopTheme(api, slug) {
     let alive = true;
     api('/theme').then((d) => {
       if (!alive) return;
-      setState({ ready: true, theme: mergeTheme(d.theme), locked: !!d.locked, passwordPage: d.password_page, preview: !!d.preview, draft: !!d.draft, changes: d.changes || null });
+      const bron = JSON.stringify(d.theme);
+      setState((s) => (s.ready && s.bron === bron && !s.locked && !s.preview && !d.locked && !d.preview ? s // niets nieuws: niet opnieuw tekenen
+        : { ready: true, bron, theme: mergeTheme(d.theme), locked: !!d.locked, passwordPage: d.password_page, preview: !!d.preview, draft: !!d.draft, changes: d.changes || null }));
     }).catch(() => { if (alive) setState((s) => ({ ...s, ready: true })); });
     return () => { alive = false; };
   }, [api, tick]);
@@ -136,6 +141,7 @@ export function AnnouncementBar({ theme, root, go, slug }) {
 
 // ── Kop met menu ─────────────────────────────────────────────────────────────
 const MENU_LINK = { color: 'var(--shop-text, #111)', textDecoration: 'none', fontSize: 15, fontWeight: 600 };
+const MENU_TIK = { display: 'block', padding: '13px 0' }; // menu op een telefoon: de hele regel is het tikdoel (44px)
 const PRO_MENU_LINK = { color: 'var(--shop-text, #111)', textDecoration: 'none', fontSize: 14, fontWeight: 500, letterSpacing: '.01em' };
 function MegaPanel({ item, root, go, close, mega }) {
   const kids = item.children || [];
@@ -231,7 +237,7 @@ export function ShopHeader({ theme, shop, root, go, menu, search, tools, icons =
   // Stijl Speelgoed en baby: eigen kop (woordmerk, zoekveld, ronde menuknop met paneel; mandje als lade). icons geeft de aantallen mee.
   if (theme.layout.header === 'speelgoed' && icons) return <SpeelgoedHeader theme={theme} shop={shop} root={root} go={go} menu={menu} search={search} counts={icons.props} Link={ThemeLink} />;
   const brand = (
-    <a href={root || '/'} onClick={(e) => { e.preventDefault(); close(); go('/'); }} className={theme.layout.header === 'pro' && icons ? 'shop-pro-brandlink' : undefined}
+    <a href={root || '/'} onClick={(e) => { e.preventDefault(); close(); go('/'); }} className={!icons ? undefined : theme.layout.header === 'pro' ? 'shop-pro-brandlink' : theme.layout.header === 'store' ? 'shop-store-brand' : undefined}
       style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--shop-text, #111)', textDecoration: 'none' }}>
       {logo && <img data-shop-logo src={logo} alt={theme.brand.logo_alt || shop.name} style={{ height: Number(theme.brand.logo_height) || 36, width: 'auto', display: 'block' }} />}
       {(!logo || theme.brand.show_name) && <span style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--shop-font-heading)' }}>{shop.name}</span>}
@@ -245,7 +251,7 @@ export function ShopHeader({ theme, shop, root, go, menu, search, tools, icons =
     ? <button type="button" className="shop-mobile-only shop-pro-round" aria-expanded={drawer} aria-controls="shop-drawer" aria-label={drawer ? tNL("Menu sluiten") : tNL("Menu openen")}
       onClick={() => setDrawer((x) => !x)}><ProIcon name={drawer ? 'close' : 'menu'} /></button>
     : <button type="button" className="shop-mobile-only" aria-expanded={drawer} aria-controls="shop-drawer" onClick={() => setDrawer((x) => !x)}
-      style={{ background: 'none', border: '1px solid var(--shop-border, #e5e7eb)', padding: '6px 10px', cursor: 'pointer', color: 'var(--shop-text, #111)' }}>{drawer ? tNL("Sluiten") : tNL("Menu")}</button>);
+      style={{ background: 'none', border: '1px solid var(--shop-border, #e5e7eb)', padding: '6px 10px', minHeight: 44, cursor: 'pointer', color: 'var(--shop-text, #111)' }}>{drawer ? tNL("Sluiten") : tNL("Menu")}</button>);
   const linkLook = pro ? PRO_MENU_LINK : MENU_LINK;
   return (
     <header className={pro ? 'shop-pro-header' : undefined} style={{ borderBottom: '1px solid var(--shop-border, #e5e7eb)', position: theme.layout.sticky_header ? 'sticky' : 'static', top: 0, background: 'var(--shop-bg, #fff)', zIndex: 5 }}>
@@ -259,11 +265,11 @@ export function ShopHeader({ theme, shop, root, go, menu, search, tools, icons =
       ) : store ? (
         <>
           {tools && <div className="shop-desktop-only" style={{ maxWidth: 'var(--shop-max, 1180px)', margin: '0 auto', padding: '6px 16px 0', display: 'flex', justifyContent: 'flex-end', fontSize: 13 }}>{tools}</div>}
-          <div style={{ maxWidth: 'var(--shop-max, 1180px)', margin: '0 auto', padding: '10px 16px 12px', display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="shop-store-bar" style={{ maxWidth: 'var(--shop-max, 1180px)', margin: '0 auto', padding: '10px 16px 12px', display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
             {menuBtn}
             {brand}
             <div className="shop-store-search">{search}</div>
-            <div style={{ marginLeft: 'auto' }}>{icons}</div>
+            <div className="shop-store-icons" style={{ marginLeft: 'auto' }}>{icons}</div>
           </div>
         </>
       ) : (
@@ -313,14 +319,14 @@ function MobileMenu({ items, root, go, close, depth = 0 }) {
   return (
     <ul style={{ listStyle: 'none', margin: 0, padding: depth ? '0 0 0 14px' : 0 }}>
       {items.map((it) => (
-        <li key={it.id || it.label} style={{ borderBottom: depth ? 0 : '1px solid var(--shop-border, #e5e7eb)', padding: '8px 0' }}>
+        <li key={it.id || it.label} style={{ borderBottom: depth ? 0 : '1px solid var(--shop-border, #e5e7eb)' }}>
           {(it.children || []).length ? (
             <details>
-              <summary style={{ ...MENU_LINK, cursor: 'pointer' }}>{it.label}</summary>
-              {it.link && <div style={{ padding: '6px 0 0 14px' }}><ThemeLink link={it.link} root={root} go={go} onClick={close} style={{ ...MENU_LINK, fontWeight: 400 }}>{tNLt`Alles in ${it.label}`}</ThemeLink></div>}
+              <summary style={{ ...MENU_LINK, cursor: 'pointer', padding: '13px 0' }}>{it.label}</summary>
+              {it.link && <div style={{ padding: '0 0 0 14px' }}><ThemeLink link={it.link} root={root} go={go} onClick={close} style={{ ...MENU_LINK, ...MENU_TIK, fontWeight: 400 }}>{tNLt`Alles in ${it.label}`}</ThemeLink></div>}
               <MobileMenu items={it.children} root={root} go={go} close={close} depth={depth + 1} />
             </details>
-          ) : <ThemeLink link={it.link} root={root} go={go} onClick={close} style={{ ...MENU_LINK, fontWeight: depth ? 400 : 600, ...(it.highlight ? { color: 'var(--shop-sale, #b91c1c)' } : {}) }}>{it.label}</ThemeLink>}
+          ) : <ThemeLink link={it.link} root={root} go={go} onClick={close} style={{ ...MENU_LINK, ...MENU_TIK, fontWeight: depth ? 400 : 600, ...(it.highlight ? { color: 'var(--shop-sale, #b91c1c)' } : {}) }}>{it.label}</ThemeLink>}
         </li>
       ))}
     </ul>
@@ -357,7 +363,7 @@ export function ShopFooter({ theme, shop, info, pages, root, go, before = null, 
       Link={ThemeLink} payLabel={PAY_LABEL} socialLabel={SOCIAL_LABEL} />;
   }
   return (
-    <footer style={{ borderTop: '1px solid var(--shop-border, #e5e7eb)', background: 'var(--shop-surface, #fafafa)', color: 'var(--shop-text, #111)', marginTop: 32 }}>
+    <footer className="shop-foot" style={{ borderTop: '1px solid var(--shop-border, #e5e7eb)', background: 'var(--shop-surface, #fafafa)', color: 'var(--shop-text, #111)', marginTop: 32 }}>
       {before}
       <div style={{ maxWidth: 'var(--shop-max, 1180px)', margin: '0 auto', padding: '32px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 28 }}>
         {(f.about || ct.email || ct.phone || ct.address) && (
@@ -366,8 +372,8 @@ export function ShopFooter({ theme, shop, info, pages, root, go, before = null, 
             {f.about && <p style={{ ...footLink, lineHeight: 1.6, whiteSpace: 'pre-line', marginTop: 0 }}>{f.about}</p>}
             <address style={{ fontStyle: 'normal', ...footLink, lineHeight: 1.7 }}>
               {ct.address && <div style={{ whiteSpace: 'pre-line' }}>{ct.address}</div>}
-              {ct.email && <div><a href={`mailto:${ct.email}`} style={footLink}>{ct.email}</a></div>}
-              {ct.phone && <div><a href={`tel:${String(ct.phone).replace(/[^0-9+]/g, '')}`} style={footLink}>{ct.phone}</a></div>}
+              {ct.email && <div><a className="shop-tap" href={`mailto:${ct.email}`} style={footLink}>{ct.email}</a></div>}
+              {ct.phone && <div><a className="shop-tap" href={`tel:${String(ct.phone).replace(/[^0-9+]/g, '')}`} style={footLink}>{ct.phone}</a></div>}
               {ct.hours && <div>{ct.hours}</div>}
               {ct.kvk && <div>{tNL("KvK")} {ct.kvk}</div>}
               {ct.vat && <div>{tNL("Btw")} {ct.vat}</div>}
@@ -378,7 +384,7 @@ export function ShopFooter({ theme, shop, info, pages, root, go, before = null, 
           <nav key={`${c.title}-${i}`} aria-label={c.title || tNL("Links")}>
             {c.title && <div className="shop-title" style={{ fontWeight: 700, marginBottom: 10, fontSize: 14 }}>{c.title}</div>}
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {(c.links || []).map((l) => <li key={l.id || l.label} style={{ margin: '6px 0' }}>{l.href ? <a href={l.href} style={footLink}>{l.label}</a> : <ThemeLink link={l.link} root={root} go={go} style={footLink}>{l.label}</ThemeLink>}</li>)}
+              {(c.links || []).map((l) => <li key={l.id || l.label} style={{ margin: '2px 0' }}>{l.href ? <a className="shop-tap" href={l.href} style={footLink}>{l.label}</a> : <ThemeLink link={l.link} root={root} go={go} className="shop-tap" style={footLink}>{l.label}</ThemeLink>}</li>)}
             </ul>
           </nav>
         ))}
@@ -386,7 +392,7 @@ export function ShopFooter({ theme, shop, info, pages, root, go, before = null, 
           <nav aria-label={tNL("Volg ons")}>
             <div className="shop-title" style={{ fontWeight: 700, marginBottom: 10, fontSize: 14 }}>{tNL("Volg ons")}</div>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {f.social.map((s) => <li key={s.network} style={{ margin: '6px 0' }}><a href={s.url} target="_blank" rel="noopener noreferrer" style={footLink}>{SOCIAL_LABEL[s.network] || s.network}</a></li>)}
+              {f.social.map((s) => <li key={s.network} style={{ margin: '2px 0' }}><a className="shop-tap" href={s.url} target="_blank" rel="noopener noreferrer" style={footLink}>{SOCIAL_LABEL[s.network] || s.network}</a></li>)}
             </ul>
           </nav>
         )}
@@ -394,17 +400,17 @@ export function ShopFooter({ theme, shop, info, pages, root, go, before = null, 
       <div style={{ maxWidth: 'var(--shop-max, 1180px)', margin: '0 auto', padding: '0 16px 28px', display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, color: 'var(--shop-muted, #4b5563)' }}>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <span>{f.copyright || `© ${new Date().getFullYear()} ${shop.name}`}</span>
-          {legal.map((l) => <a key={l.href} href={l.href} style={{ ...footLink, fontSize: 13 }}>{l.label}</a>)}
-          {(f.legal?.extra || []).map((l) => <ThemeLink key={l.id || l.label} link={l.link} root={root} go={go} style={{ ...footLink, fontSize: 13 }}>{l.label}</ThemeLink>)}
+          {legal.map((l) => <a key={l.href} className="shop-tap" href={l.href} style={{ ...footLink, fontSize: 13 }}>{l.label}</a>)}
+          {(f.legal?.extra || []).map((l) => <ThemeLink key={l.id || l.label} link={l.link} root={root} go={go} className="shop-tap" style={{ ...footLink, fontSize: 13 }}>{l.label}</ThemeLink>)}
           {f.legal?.returns && returnCheckText(info) ? <span>{returnCheckText(info)}</span> : null}
           {/* Cookietoestemming opnieuw openen: de banner luistert naar dit event. */}
-          <button type="button" onClick={() => window.dispatchEvent(new Event('nimbi:cookie-settings'))}
+          <button type="button" className="shop-tap" onClick={() => window.dispatchEvent(new Event('nimbi:cookie-settings'))}
             style={{ ...footLink, fontSize: 13, background: 'none', border: 0, padding: 0, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}>{tNL("Cookie-instellingen")}</button>
         </div>
         {settings && <div role="group" aria-label={tNL("Land, taal en valuta")} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{settings}</div>}
         {f.social?.length > 0 && !socialCol && (
           <ul aria-label={tNL("Volg ons")} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', gap: 12 }}>
-            {f.social.map((s) => <li key={s.network}><a href={s.url} target="_blank" rel="noopener noreferrer" style={{ ...footLink, fontSize: 13 }}>{SOCIAL_LABEL[s.network] || s.network}</a></li>)}
+            {f.social.map((s) => <li key={s.network}><a className="shop-tap" href={s.url} target="_blank" rel="noopener noreferrer" style={{ ...footLink, fontSize: 13 }}>{SOCIAL_LABEL[s.network] || s.network}</a></li>)}
           </ul>
         )}
         {f.payment_icons?.length > 0 && (
@@ -434,7 +440,7 @@ export function PasswordPage({ api, theme, shop, page, onUnlocked, newsletter })
     try { const d = await api('/newsletter', { method: 'POST', body: { email: mail, consent, source: 'binnenkort' } }); setMsg(d.message); setMail(''); }
     catch (x) { setMsg(x.message); }
   };
-  const inp = { width: '100%', boxSizing: 'border-box', border: '1px solid var(--shop-border, #e5e7eb)', padding: '10px 12px', fontSize: 15, background: 'var(--shop-bg, #fff)', color: 'var(--shop-text, #111)' };
+  const inp = { width: '100%', boxSizing: 'border-box', border: '1px solid var(--shop-border, #e5e7eb)', padding: '10px 12px', fontSize: 16, background: 'var(--shop-bg, #fff)', color: 'var(--shop-text, #111)' };
   return (
     <main style={{ minHeight: '80vh', display: 'grid', placeItems: 'center', padding: 24 }}>
       <div style={{ maxWidth: 440, width: '100%', textAlign: 'center' }}>
